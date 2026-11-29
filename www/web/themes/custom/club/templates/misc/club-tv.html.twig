@@ -10,7 +10,7 @@
  */
 #}
 {% macro result_badge(m) %}
-  {% set bg = {V: 'bg-win', R: 'bg-draw', P: 'bg-red'}[m.result]|default('bg-draw') %}
+  {% set bg = {V: 'bg-win', R: 'bg-draw', P: 'bg-loss'}[m.result]|default('bg-draw') %}
   <span class="h-10 w-10 shrink-0 grid place-items-center rounded-md {{ bg }} text-white text-xl font-bold">{{ m.result }}</span>
 {% endmacro %}
 {% import _self as tvm %}

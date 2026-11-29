@@ -31,6 +31,7 @@
   --color-blueink: rgb(var(--club-blueink));
   --color-win: rgb(var(--club-win));
   --color-draw: rgb(var(--club-draw));
+  --color-loss: rgb(var(--club-loss));
   --color-rating-low: rgb(var(--club-rating_low));
   --color-rating-mid: rgb(var(--club-rating_mid));
   --color-rating-high: rgb(var(--club-rating_high));
@@ -45,6 +46,7 @@
     --club-ink: 27 30 35; --club-muted: 96 102 112; --club-line: 225 227 231;
     --club-red: 211 1 43; --club-redink: 190 0 38; --club-blue: 28 78 168; --club-blueink: 28 78 168;
     --club-win: 22 128 61; --club-draw: 120 126 136;
+    --club-loss: 211 1 43;
     --club-rating_low: 211 1 43; --club-rating_mid: 229 184 0; --club-rating_high: 22 128 61; --club-motm: 201 162 39;
     color-scheme: light;
   }
@@ -54,6 +56,7 @@
       --club-ink: 236 237 240; --club-muted: 158 164 172; --club-line: 52 56 63;
       --club-redink: 255 104 124; --club-blue: 52 104 200; --club-blueink: 128 166 240;
       --club-win: 34 160 80; --club-draw: 110 116 126;
+      --club-loss: 211 1 43;
       --club-rating_low: 229 57 79; --club-rating_mid: 242 201 76; --club-rating_high: 34 160 80; --club-motm: 212 175 55;
       color-scheme: dark;
     }
@@ -63,6 +66,7 @@
     --club-ink: 236 237 240; --club-muted: 158 164 172; --club-line: 52 56 63;
     --club-redink: 255 104 124; --club-blue: 52 104 200; --club-blueink: 128 166 240;
     --club-win: 34 160 80; --club-draw: 110 116 126;
+    --club-loss: 211 1 43;
     --club-rating_low: 229 57 79; --club-rating_mid: 242 201 76; --club-rating_high: 34 160 80; --club-motm: 212 175 55;
     color-scheme: dark;
   }

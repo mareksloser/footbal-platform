@@ -8,7 +8,7 @@
 #}
 {% set badge = {
   'V': ['Výhra', 'bg-win text-white'],
-  'P': ['Prohra', 'bg-red text-white'],
+  'P': ['Prohra', 'bg-loss text-white'],
   'R': ['Remíza', 'bg-draw text-white'],
 } %}
 {% set t = tournament %}
@@ -75,7 +75,7 @@
               <p class="text-sm text-muted tnum">
                 <span class="font-semibold text-win">{{ t.record.V }} V</span> ·
                 <span class="font-semibold text-draw">{{ t.record.R }} R</span> ·
-                <span class="font-semibold text-redink">{{ t.record.P }} P</span> ·
+                <span class="font-semibold text-loss">{{ t.record.P }} P</span> ·
                 skóre {{ t.record.gf }}:{{ t.record.ga }}
               </p>
             {% endif %}

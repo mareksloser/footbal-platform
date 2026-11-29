@@ -98,6 +98,7 @@ function _club_color_definitions(): array {
     'blueink' => ['Doplňková barva – text', '#1c4ea8', '#80a6f0'],
     'win' => ['Výhra', '#16803d', '#22a050'],
     'draw' => ['Remíza', '#787e88', '#6e747e'],
+    'loss' => ['Prohra (nezávislá na barvě klubu)', '#d3012b', '#d3012b'],
     'rating_low' => ['Známka – slabý výkon (pod 6)', '#d3012b', '#e5394f'],
     'rating_mid' => ['Známka – průměrný výkon (6–6,9)', '#e5b800', '#f2c94c'],
     'rating_high' => ['Známka – dobrý výkon (7 a víc)', '#16803d', '#22a050'],

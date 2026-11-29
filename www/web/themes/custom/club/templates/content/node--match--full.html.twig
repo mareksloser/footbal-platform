@@ -33,7 +33,7 @@
           {% endif %}
           <h1 class="cond text-4xl sm:text-6xl font-bold leading-[.95] text-balance">
             <span class="sm:inline block">{{ club.home_name }}</span>
-            <span class="tnum whitespace-nowrap {{ played ? 'text-redink' : 'text-muted' }}">
+              <span class="tnum whitespace-nowrap {{ played ? {V: 'text-win', R: 'text-draw', P: 'text-loss'}[club.result]|default('text-redink') : 'text-muted' }}">
               {% if played %}{{ club.home_score }}:{{ club.away_score }}{% else %}–{% endif %}
             </span>
             <span class="sm:inline block">{{ club.away_name }}</span>
@@ -117,7 +117,7 @@
           {{ match.videos }}
         </div>
       {% endif %}
-        
+
       {% if match.lineup or match.substitutes %}
         {% set rating_class = {
           low: 'bg-rating-low text-white',
