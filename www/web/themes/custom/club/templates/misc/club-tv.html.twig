@@ -1,0 +1,163 @@
+{#
+/**
+ * @file
+ * Obrazovka do klubovny (/tv) – 16:9, škáluje se podle šířky (html.club-tv).
+ *
+ * Proměnné: tv (club_preprocess_club_tv) – logo_url, name, slogan, team, today,
+ * upcoming, results, results_side, tables, articles, events, partners, site_host.
+ *
+ * Snímky ([data-tv-slide]) střídá js/tv.js; prázdné snímky se nevykreslí.
+ */
+#}
+{% macro result_badge(m) %}
+  {% set bg = {V: 'bg-win', R: 'bg-draw', P: 'bg-red'}[m.result]|default('bg-draw') %}
+  <span class="h-10 w-10 shrink-0 grid place-items-center rounded-md {{ bg }} text-white text-xl font-bold">{{ m.result }}</span>
+{% endmacro %}
+{% import _self as tvm %}
+
+<div class="club-tv-screen h-screen w-screen overflow-hidden bg-bg text-ink flex flex-col relative" data-club-tv>
+  <div aria-hidden="true" class="absolute inset-x-0 top-0 h-1.5 bg-red"></div>
+
+  {# Hlavička: logo, název, hodiny. #}
+  <header class="h-32 shrink-0 px-16 flex items-center gap-6 border-b border-line">
+    {% if tv.logo_url %}<img src="{{ tv.logo_url }}" alt="" class="h-20 w-auto">{% endif %}
+    <div>
+      <p class="cond text-4xl font-bold leading-none">{{ tv.name }}{% if tv.team %} <span class="text-muted">· {{ tv.team }}</span>{% endif %}</p>
+      {% if tv.slogan %}<p class="text-xl text-muted mt-1">{{ tv.slogan }}</p>{% endif %}
+    </div>
+    <div class="ml-auto text-right">
+      <p class="cond text-6xl font-bold tnum leading-none" data-tv-clock>{{ 'now'|date('H:i') }}</p>
+      <p class="text-xl text-muted mt-1" data-tv-date>{{ tv.today.long }}</p>
+    </div>
+  </header>
+
+  <div class="flex-1 min-h-0 px-16 py-8 grid grid-cols-[1fr_34rem] gap-12">
+    {# Snímky #}
+    <div class="min-h-0 flex flex-col">
+      <div class="relative flex-1 min-h-0">
+
+        {% if tv.upcoming %}
+          <section data-tv-slide data-tv-label="Nejbližší zápasy" class="absolute inset-0 flex flex-col">
+            <h1 class="cond text-7xl font-bold leading-none mb-4">Nejbližší zápasy</h1>
+            <div class="flex-1 min-h-0 overflow-hidden">
+              {% for m in tv.upcoming %}
+                <div class="grid grid-cols-[8rem_10rem_8rem_1fr] items-center gap-6 py-4 {{ not loop.first ? 'border-t border-line' }}">
+                  <div>
+                    <p class="text-lg text-muted uppercase tracking-wider">{{ m.when ?: m.date.weekday }}</p>
+                    <p class="text-3xl font-bold tnum">{{ m.date.day_month }}</p>
+                  </div>
+                  <p class="cond text-5xl font-bold tnum">{{ m.date.time ?: '—' }}</p>
+                  <div>{% if not m.team_is_club %}<span class="inline-flex items-center justify-center min-w-[4.5rem] px-3 py-1 rounded-full text-xl font-semibold bg-red text-white">{{ m.team_label }}</span>{% endif %}</div>
+                  <div class="min-w-0">
+                    <p class="text-3xl font-semibold truncate">
+                      <span class="{{ m.is_home ? 'text-ink' : 'text-muted' }}">{{ m.home_name }}</span>
+                      <span class="text-muted px-2">–</span>
+                      <span class="{{ m.is_home ? 'text-muted' : 'text-ink' }}">{{ m.away_name }}</span>
+                    </p>
+                    <p class="text-xl text-muted mt-1">{{ m.is_home ? 'Doma' : 'Venku' }}{% if m.venue %} · {{ m.venue }}{% endif %}{% if m.competition %} · {{ m.competition }}{% endif %}</p>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+
+        {% if tv.results %}
+          <section data-tv-slide data-tv-label="Výsledky" class="absolute inset-0 flex flex-col" hidden>
+            <h1 class="cond text-7xl font-bold leading-none mb-6">Výsledky</h1>
+            <div class="flex-1 min-h-0 grid grid-cols-2 gap-x-10 content-start">
+              {% for m in tv.results %}
+                <div class="flex items-center gap-5 py-4 border-t border-line">
+                  {{ tvm.result_badge(m) }}
+                  <div class="min-w-0 flex-1">
+                    <p class="text-lg text-muted">{{ m.team_is_club ? m.date.day_month : m.team_label ~ ' · ' ~ m.date.day_month }}</p>
+                    <p class="text-2xl font-semibold truncate">{{ m.home_name }} – {{ m.away_name }}</p>
+                  </div>
+                  <p class="cond text-5xl font-bold tnum">{{ m.home_score }}:{{ m.away_score }}</p>
+                </div>
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+
+        {% for t in tv.tables %}
+          <section data-tv-slide data-tv-label="Tabulka {{ t.team }}" class="absolute inset-0 flex flex-col" hidden>
+            <div class="flex items-baseline justify-between gap-6 mb-6">
+              <h1 class="cond text-7xl font-bold leading-none">Tabulka{% if t.team %} {{ t.team }}{% endif %}</h1>
+              <p class="text-2xl text-muted truncate">{{ t.competition }}</p>
+            </div>
+            <div class="club-standings club-tv-standings min-h-0 overflow-hidden" data-tv-fit data-club-highlight="{{ club_brand.short_name }}">{{ t.standings }}</div>
+          </section>
+        {% endfor %}
+
+        {% for a in tv.articles %}
+          <section data-tv-slide data-tv-label="Aktuality" class="absolute inset-0 rounded-2xl overflow-hidden" hidden>
+            <img src="{{ a.image }}" alt="" class="absolute inset-0 h-full w-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
+            <div class="absolute inset-x-0 bottom-0 p-12">
+              <span class="inline-flex px-4 py-1.5 rounded-full bg-red text-white text-xl font-semibold">Aktuality{% if a.team %} · {{ a.team }}{% endif %}</span>
+              <h1 class="cond text-7xl font-bold leading-[.95] mt-5 max-w-5xl text-balance text-white">{{ a.title }}</h1>
+              {% if a.lead %}<p class="text-2xl text-white/80 mt-4 max-w-4xl line-clamp-2">{{ a.lead }}</p>{% endif %}
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+
+      {# Ukazatel snímků – vyplní js/tv.js podle data-tv-label. #}
+      <div class="flex items-center gap-8 pt-6 mt-6 border-t border-line text-lg font-semibold" data-tv-dots></div>
+    </div>
+
+    {# Pravý sloupec #}
+    <aside class="min-h-0 flex flex-col gap-8">
+      {% if tv.results_side %}
+        <section class="rounded-2xl bg-card border border-line px-7 py-5">
+          <h2 class="cond text-3xl font-bold mb-3">Poslední výsledky</h2>
+          {% for m in tv.results_side %}
+            <div class="flex items-center gap-4 py-3.5 {{ not loop.first ? 'border-t border-line' }}">
+              {{ tvm.result_badge(m) }}
+              <div class="min-w-0 flex-1">
+                <p class="text-lg text-muted">{{ m.team_is_club ? m.date.day_month : m.team_label }}</p>
+                <p class="text-xl font-semibold truncate">{{ m.home_name }} – {{ m.away_name }}</p>
+              </div>
+              <p class="cond text-4xl font-bold tnum">{{ m.home_score }}:{{ m.away_score }}</p>
+            </div>
+          {% endfor %}
+        </section>
+      {% endif %}
+      {% if tv.events %}
+        <section class="rounded-2xl bg-card border border-line px-7 py-5 min-h-0 overflow-hidden">
+          <h2 class="cond text-3xl font-bold mb-3">Nejbližší akce</h2>
+          {% for e in tv.events %}
+            <div class="flex items-center gap-4 py-3 {{ not loop.first ? 'border-t border-line' }}">
+              <div class="h-16 w-16 shrink-0 rounded-lg bg-surface grid place-items-center leading-none">
+                <div class="text-center"><p class="cond text-3xl font-bold">{{ e.date.day }}</p><p class="text-sm text-muted mt-0.5">{{ e.date.month_short }}</p></div>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xl font-semibold truncate">{{ e.title }}</p>
+                <p class="text-lg text-muted truncate">{{ e.date.time }}{% if e.date.time and e.place %} · {% endif %}{{ e.place }}</p>
+              </div>
+            </div>
+          {% endfor %}
+        </section>
+      {% endif %}
+    </aside>
+  </div>
+
+  {# Spodní lišta: partneři a adresa webu. #}
+  <footer class="h-28 shrink-0 px-16 flex items-center gap-6 border-t border-line bg-card">
+    {% if tv.partners %}
+      <span class="text-lg uppercase tracking-wider text-muted font-semibold">Podporují nás</span>
+      <div class="flex items-center gap-4 min-w-0 overflow-hidden">
+        {% for p in tv.partners %}
+          <span class="h-16 px-5 shrink-0 grid place-items-center rounded-lg bg-white">
+            {% if p.logo_url %}<img src="{{ p.logo_url }}" alt="{{ p.name }}" class="h-11 w-auto max-w-40 object-contain">{% else %}<span class="text-black font-semibold text-lg">{{ p.name }}</span>{% endif %}
+          </span>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <div class="ml-auto text-right shrink-0">
+      <p class="text-lg text-muted">Výsledky a rozpisy</p>
+      <p class="text-3xl font-semibold">{{ tv.site_host }}</p>
+    </div>
+  </footer>
+</div>

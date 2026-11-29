@@ -9,3 +9,10 @@ global:
   dependencies:
     - core/drupal
     - core/once
+
+tv:
+  js:
+    js/tv.js: {}
+  dependencies:
+    - core/drupal
+    - core/once

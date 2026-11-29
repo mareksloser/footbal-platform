@@ -31,15 +31,21 @@
       <div class="mt-6 grid sm:grid-cols-[13rem_1fr] md:grid-cols-[15rem_1fr] gap-8 md:gap-12 items-end">
         <div class="w-44 sm:w-full">
           {{ include('club:player-card', {
-            first_name: club.first_name, last_name: club.last_name, number: club.number,
+            first_name: club.first_name, last_name: club.last_name, number: null,
             photo_url: club.photo_url, partner: club.partner, bare: true, big: true,
           }, with_context = false) }}
         </div>
         <div class="pb-2">
-          <p class="text-xl text-muted">{{ club.first_name }}</p>
-          <h1 class="cond text-6xl sm:text-7xl font-bold leading-none">{{ club.last_name }}</h1>
+          <div class="flex items-end gap-4">
+            {% if club.number is not empty %}
+              <p class="cond text-6xl sm:text-7xl font-extrabold tnum leading-none {{ club.partner ? 'text-blueink' : 'text-redink' }}"><span class="sr-only">Číslo dresu </span>{{ club.number }}</p>
+            {% endif %}
+            <div>
+              <p class="text-xl text-muted">{{ club.first_name }}</p>
+              <h1 class="cond text-6xl sm:text-7xl font-bold leading-none">{{ club.last_name }}</h1>
+            </div>
+          </div>
           <dl class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 text-sm max-w-2xl">
-            {% if club.number is not empty %}<div><dt class="text-muted">Číslo</dt><dd class="font-semibold tnum">{{ club.number }}</dd></div>{% endif %}
             {% if club.position %}<div><dt class="text-muted">Post</dt><dd class="font-semibold">{{ club.position }}</dd></div>{% endif %}
             {% if player.birth_year %}<div><dt class="text-muted">Ročník</dt><dd class="font-semibold tnum">{{ player.birth_year }}</dd></div>{% endif %}
             <div><dt class="text-muted">Mateřský klub</dt><dd class="font-semibold {{ club.partner ? 'text-blueink' }}">{{ club.partner ? club.partner_label : club_brand.name }}</dd></div>

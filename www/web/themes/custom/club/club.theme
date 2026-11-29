@@ -13,6 +13,7 @@ declare(strict_types=1);
 use Drupal\block\Entity\Block;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Url;
 use Drupal\media\MediaInterface;
 use Drupal\node\NodeInterface;
@@ -143,9 +144,34 @@ function _club_color_css(): string {
  * --------------------------------------------------------------------- */
 
 /**
+ * Implements hook_preprocess_HOOK() for html.html.twig.
+ *
+ * Obrazovka /tv: vždy tmavý režim, škálování podle šířky (html.club-tv).
+ */
+function club_preprocess_html(array &$variables): void {
+  if (\Drupal::routeMatch()->getRouteName() === 'club_core.tv') {
+    $variables['html_attributes']->setAttribute('data-theme', 'dark');
+    $variables['html_attributes']->addClass('club-tv');
+  }
+}
+
+/**
  * Implements hook_preprocess_HOOK() for page.html.twig.
  */
 function club_preprocess_page(array &$variables): void {
+  // Obrazovka /tv: v obsahu jen hlavní obsah (bez nadpisu, záložek, zpráv).
+  if (\Drupal::routeMatch()->getRouteName() === 'club_core.tv') {
+    if (isset($variables['page']['content'])) {
+      foreach (Element::children($variables['page']['content']) as $key) {
+        $block = Block::load($key);
+        if (!$block || $block->getPluginId() !== 'system_main_block') {
+          unset($variables['page']['content'][$key]);
+        }
+      }
+    }
+    return;
+  }
+
   $variables['logo_url'] = theme_get_setting('logo.url');
   $variables['site_name'] = \Drupal::config('system.site')->get('name');
   $variables['year'] = date('Y');
@@ -806,7 +832,25 @@ function _club_team_card(NodeInterface $team, CacheableMetadata $cache): array {
 function club_preprocess_node__match(array &$variables): void {
   $node = $variables['node'];
   $cache = CacheableMetadata::createFromRenderArray($variables);
+  $variables['club'] = _club_match_data($node, $cache);
+  $team = _club_ref($node, 'field_team');
+  $is_home = $variables['club']['is_home'];
 
+  if ($variables['view_mode'] === 'full') {
+    $variables['match'] = _club_match_detail($node, $team, $is_home, $cache);
+  }
+
+  // „Za 2 dny“ se mění s časem – teaser/hero cachujeme nejdéle do půlnoci.
+  if ($variables['view_mode'] === 'hero') {
+    $cache->setCacheMaxAge(strtotime('tomorrow') - \Drupal::time()->getRequestTime());
+  }
+  $cache->applyTo($variables);
+}
+
+/**
+ * Data zápasu pro šablony (karta, řádek, hero, detail, TV obrazovka).
+ */
+function _club_match_data(NodeInterface $node, CacheableMetadata $cache): array {
   $team = _club_ref($node, 'field_team');
   $opponent = _club_ref($node, 'field_opponent');
   $partner = _club_ref($team, 'field_partner_club');
@@ -835,7 +879,7 @@ function club_preprocess_node__match(array &$variables): void {
 
   $team_info = _club_team_info($team, $cache);
 
-  $variables['club'] = $team_info + [
+  return $team_info + [
     'is_home' => $is_home,
     'us_name' => $us_name,
     'opponent_name' => $opponent_name,
@@ -855,15 +899,155 @@ function club_preprocess_node__match(array &$variables): void {
     'club_logo' => theme_get_setting('logo.url'),
     'partner_short' => $partner ? (_club_value($partner, 'field_short_name') ?? _club_initials((string) $partner->label())) : NULL,
   ];
+}
 
-  if ($variables['view_mode'] === 'full') {
-    $variables['match'] = _club_match_detail($node, $team, $is_home, $cache);
+/**
+ * Implements hook_theme_suggestions_HOOK_alter() for page.
+ *
+ * Obrazovka do klubovny (/tv) má vlastní stránku bez hlavičky a patičky.
+ */
+function club_theme_suggestions_page_alter(array &$suggestions): void {
+  if (\Drupal::routeMatch()->getRouteName() === 'club_core.tv') {
+    $suggestions[] = 'page__club_tv';
+  }
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for club-tv.html.twig (obrazovka /tv).
+ *
+ * Snímky: nejbližší zápasy, výsledky, tabulky soutěží, aktuality.
+ * Pravý sloupec: poslední výsledky a nejbližší akce. Dole partneři.
+ * S ?tym=u15 jen obsah daného týmu.
+ */
+function club_preprocess_club_tv(array &$variables): void {
+  $cache = (new CacheableMetadata())
+    ->addCacheContexts(['url.query_args:tym'])
+    ->addCacheTags(['node_list:match', 'node_list:article', 'node_list:event', 'taxonomy_term_list:partner', 'config:system.site'])
+    ->setCacheMaxAge(300);
+  $storage = \Drupal::entityTypeManager()->getStorage('node');
+  $now = \Drupal::time()->getRequestTime();
+
+  $team = \Drupal::hasService('club_core.team_context') ? \Drupal::service('club_core.team_context')->getTeam() : NULL;
+  if ($team) {
+    $cache->addCacheableDependency($team);
+  }
+  $query = static function (string $type) use ($storage, $team) {
+    $q = $storage->getQuery()->accessCheck(TRUE)->condition('type', $type)->condition('status', 1);
+    if ($team) {
+      $q->condition('field_team', $team->id());
+    }
+    return $q;
+  };
+  $matches = static function (array $ids) use ($storage, $cache): array {
+    $out = [];
+    foreach ($storage->loadMultiple($ids) as $node) {
+      $cache->addCacheableDependency($node);
+      $out[] = _club_match_data($node, $cache);
+    }
+    return $out;
+  };
+
+  // Nejbližší zápasy (14 dní dopředu) a poslední odehrané.
+  $upcoming = $matches($query('match')
+    ->condition('field_date.value', $now - 2 * 3600, '>=')
+    ->condition('field_date.value', $now + 14 * 86400, '<=')
+    ->sort('field_date.value')->range(0, 6)->execute());
+  $upcoming = array_values(array_filter($upcoming, static fn($m) => !$m['played']));
+  $played = $matches($query('match')
+    ->exists('field_score_us')
+    ->condition('field_date.value', $now, '<')
+    ->sort('field_date.value', 'DESC')->range(0, 12)->execute());
+
+  // Tabulky: soutěž posledního zápasu každého týmu, která má vyplněnou tabulku.
+  $tables = [];
+  $seen = [];
+  $ids = $query('match')->condition('field_date.value', $now - 120 * 86400, '>=')->sort('field_date.value', 'DESC')->range(0, 60)->execute();
+  foreach ($storage->loadMultiple($ids) as $node) {
+    $competition = _club_ref($node, 'field_competition');
+    $match_team = _club_ref($node, 'field_team');
+    $key = $match_team?->id() ?? 0;
+    if (isset($seen[$key]) || !$competition || !$competition->hasField('field_standings') || $competition->get('field_standings')->isEmpty()) {
+      continue;
+    }
+    $seen[$key] = TRUE;
+    $cache->addCacheableDependency($competition);
+    $tables[] = [
+      'team' => $match_team ? (_club_value($match_team, 'field_short_title') ?? $match_team->label()) : NULL,
+      'competition' => $competition->label(),
+      'standings' => $competition->get('field_standings')->view(['label' => 'hidden']),
+    ];
+    if (count($tables) >= 4) {
+      break;
+    }
   }
 
-  // „Za 2 dny“ se mění s časem – teaser/hero cachujeme nejdéle do půlnoci.
-  if ($variables['view_mode'] === 'hero') {
-    $cache->setCacheMaxAge(strtotime('tomorrow') - \Drupal::time()->getRequestTime());
+  // Aktuality s obrázkem.
+  $articles = [];
+  foreach ($storage->loadMultiple($query('article')->sort('created', 'DESC')->range(0, 6)->execute()) as $node) {
+    [, $wide] = _club_article_images($node);
+    if (!$wide) {
+      continue;
+    }
+    $cache->addCacheableDependency($node);
+    $article_team = _club_ref($node, 'field_team');
+    $articles[] = [
+      'title' => $node->label(),
+      'lead' => _club_article_lead($node),
+      'image' => $wide,
+      'team' => $article_team && !_club_is_club($article_team) ? (_club_value($article_team, 'field_short_title') ?? $article_team->label()) : NULL,
+      'date' => _club_date_parts((int) $node->getCreatedTime())['long'],
+    ];
+    if (count($articles) >= 3) {
+      break;
+    }
   }
+
+  // Nejbližší akce.
+  $events = [];
+  foreach ($storage->loadMultiple($query('event')->condition('field_date.end_value', $now, '>=')->sort('field_date.value')->range(0, 3)->execute()) as $node) {
+    $cache->addCacheableDependency($node);
+    $start = _club_timestamp($node, 'field_date');
+    $date = $start ? _club_date_parts($start) : [];
+    $events[] = [
+      'title' => $node->label(),
+      'date' => $date,
+      'place' => _club_value($node, 'field_location'),
+    ];
+  }
+
+  // Partneři z pásu partnerů.
+  $partners = [];
+  $terms = \Drupal::entityTypeManager()->getStorage('taxonomy_term');
+  if (isset(\Drupal::service('entity_field.manager')->getFieldDefinitions('taxonomy_term', 'partner')['field_partner_footer'])) {
+    $tids = $terms->getQuery()->accessCheck(TRUE)->condition('vid', 'partner')->condition('status', 1)
+      ->condition('field_partner_footer', 1)->sort('weight')->sort('name')->execute();
+    foreach ($terms->loadMultiple($tids) as $term) {
+      $media = _club_ref($term, 'field_logo');
+      $cache->addCacheableDependency($term);
+      if ($media) {
+        $cache->addCacheableDependency($media);
+      }
+      $partners[] = ['name' => $term->label(), 'logo_url' => _club_image_url($media, 'club_logo')];
+    }
+  }
+
+  $site_url = \Drupal::request()->getSchemeAndHttpHost();
+  $variables['tv'] = [
+    'logo_url' => theme_get_setting('logo.url'),
+    'name' => _club_brand()['name'],
+    'slogan' => \Drupal::config('system.site')->get('slogan'),
+    'team' => $team ? (_club_value($team, 'field_short_title') ?? $team->label()) : NULL,
+    'today' => _club_date_parts($now),
+    'upcoming' => $upcoming,
+    'results' => array_slice($played, 0, 8),
+    'results_side' => array_slice($played, 0, 4),
+    'tables' => $tables,
+    'articles' => $articles,
+    'events' => $events,
+    'partners' => $partners,
+    'site_host' => preg_replace('~^https?://(www\.)?~', '', $site_url),
+  ];
+  $variables['#attached']['library'][] = 'club/tv';
   $cache->applyTo($variables);
 }
 

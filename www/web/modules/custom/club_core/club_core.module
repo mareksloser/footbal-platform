@@ -34,6 +34,9 @@ function club_core_theme(): array {
     'club_copyright' => [
       'variables' => ['year' => NULL, 'owner' => NULL, 'note' => NULL],
     ],
+    'club_tv' => [
+      'variables' => [],
+    ],
   ];
 }
 

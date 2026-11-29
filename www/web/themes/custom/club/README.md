@@ -129,3 +129,24 @@ Pás partnerů ukazuje partnery se zaškrtnutým *Zobrazit v pásu partnerů*
 
 `drush updb` (club_core 10003) založí pole partnera, menu *Patička – odkazy dole*
 (GDPR a Cookies vypnuté, Pro trenéry zapnuté) a rozmístí výchozí bloky.
+
+## Obrazovka do klubovny (/tv)
+
+Celoobrazovková stránka pro televizi v klubovně (16:9, tmavý režim, bez hlavičky
+a patičky). Route `club_core.tv`, data a vzhled: `club_preprocess_club_tv()`,
+`templates/misc/club-tv.html.twig`, `js/tv.js`.
+
+- **Snímky** (střídají se po 15 s, prázdné se vynechají): Nejbližší zápasy
+  (14 dní), Výsledky, Tabulka pro každý tým (`field_standings` soutěže jeho
+  posledního zápasu, písmo se zmenší, aby se vešla), Aktuality s obrázkem.
+- **Pravý sloupec**: poslední výsledky, nejbližší akce. **Dole**: partneři
+  z Pásu partnerů a adresa webu.
+- **Filtr týmu**: `/tv?tym=u15`.
+- Stránka se sama obnoví po ~5 min na konci kola snímků (jen když je server
+  dostupný), hodiny běží z času zařízení, Wake Lock brání uspání, kurzor je
+  skrytý; klik / OK na ovladači přepne na celou obrazovku.
+- Velikost se škáluje podle obrazovky (1rem = 16 px při 1920×1080), funguje
+  na 720p i 4K. Stránka má `noindex`.
+
+Doporučený hardware: Raspberry Pi s `chromium --kiosk https://web/tv`,
+případně smart TV / Fire TV s prohlížečem.

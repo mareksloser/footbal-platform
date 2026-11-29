@@ -276,3 +276,19 @@
 /* Mobilní menu: aktivní položka bez linky pod textem, jen barvou (MIMO @layer). */
 .club-mobile-nav .club-nav__active { color: var(--color-redink); background: transparent; }
 .club-mobile-nav .club-nav__active::after, .club-mobile-nav .club-nav__active::before { display: none; }
+
+/*
+ * Obrazovka do klubovny (/tv) – MIMO @layer.
+ * 1rem = 16 px při 1920×1080; škáluje se podle menšího rozměru,
+ * takže se vejde na 720p, 1080p i 4K (a nepřeteče na 16:10).
+ */
+html.club-tv { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); }
+html.club-tv body { overflow: hidden; cursor: none; }
+.club-tv-screen { height: 100vh; width: 100vw; }
+.club-tv-standings { font-size: 1.5rem; border-radius: 1rem; }
+.club-tv-standings table { font-size: inherit; }
+.club-tv-standings th, .club-tv-standings td { padding: .45em .75em; }
+.club-tv-dot { display: flex; align-items: center; gap: .75rem; color: var(--color-muted); }
+.club-tv-dot__bar { height: .375rem; width: 1.5rem; border-radius: 9999px; background: var(--color-line); transition: width .3s, background-color .3s; }
+.club-tv-dot.is-active { color: var(--color-ink); }
+.club-tv-dot.is-active .club-tv-dot__bar { width: 4rem; background: var(--color-red); }

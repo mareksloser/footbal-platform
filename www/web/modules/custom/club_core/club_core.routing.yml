@@ -55,3 +55,11 @@ club_core.ics_node:
     parameters:
       node:
         type: entity:node
+
+club_core.tv:
+  path: '/tv'
+  defaults:
+    _controller: '\Drupal\club_core\Controller\TvController::page'
+    _title: 'Klubovna'
+  requirements:
+    _permission: 'access content'
