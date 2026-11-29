@@ -237,7 +237,7 @@ function club_core_form_node_form_alter(array &$form, \Drupal\Core\Form\FormStat
     '#attached' => ['library' => ['club_core/match_ratings']],
     'rows' => [
       '#type' => 'table',
-      '#header' => [t('Hráč'), t('Známka (0–10)'), t('Hráč zápasu')],
+      '#header' => [t('Hráč'), t('Známka (0–10)'), ['data' => t('Hráč zápasu'), 'style' => 'padding-inline-start: 1.5rem']],
       '#empty' => t('Nejdřív vyber základní sestavu nebo náhradníky.'),
     ],
     'refresh' => [
@@ -271,6 +271,8 @@ function club_core_form_node_form_alter(array &$form, \Drupal\Core\Form\FormStat
         '#title' => t('Hráč zápasu – @name', ['@name' => $player->label()]),
         '#title_display' => 'invisible',
         '#default_value' => $existing[$pid]['motm'] ?? FALSE,
+        // Odstup od pole známky (Claro natahuje input na celou buňku).
+        '#wrapper_attributes' => ['style' => 'padding-inline-start: 1.5rem'],
       ],
     ];
   }
