@@ -201,3 +201,147 @@ function club_core_node_presave(\Drupal\node\NodeInterface $node): void {
   // Nové paragraphs uloží Entity Reference Revisions při uložení zápasu.
   $node->set('field_ratings', $items);
 }
+
+/**
+ * Implements hook_form_BASE_FORM_ID_alter() for node_form.
+ *
+ * U zápasu nahradí Paragraphs widget Známek tabulkou hráčů z nominace:
+ * známka + MOTM na řádek, hned vidět hodnoty a při změně sestavy se tabulka
+ * obnoví bez uložení (AJAX tlačítko, JS ho spustí sám).
+ */
+function club_core_form_node_form_alter(array &$form, \Drupal\Core\Form\FormStateInterface $form_state): void {
+  $node = $form_state->getFormObject()->getEntity();
+  if ($node->bundle() !== 'match' || !isset($form['field_ratings']) || !\Drupal::entityTypeManager()->hasDefinition('paragraph')) {
+    return;
+  }
+
+  $existing = [];
+  foreach ($node->get('field_ratings')->referencedEntities() as $paragraph) {
+    $pid = (int) $paragraph->get('field_player')->target_id;
+    $existing[$pid] ??= [
+      'rating' => $paragraph->get('field_rating')->value,
+      'motm' => (bool) $paragraph->get('field_motm')->value,
+    ];
+  }
+  // Hráči: po obnovení z formuláře, jinak z uložené nominace, bez ní ti, kdo už známku mají.
+  $players = $form_state->get('club_ratings_players') ?? (_club_core_nominated($node) ?: array_values(array_filter(array_keys($existing))));
+
+  $element = [
+    '#type' => 'details',
+    '#title' => $form['field_ratings']['widget']['#title'] ?? t('Známky'),
+    '#open' => TRUE,
+    '#tree' => TRUE,
+    '#parents' => ['club_ratings'],
+    '#prefix' => '<div id="club-ratings">',
+    '#suffix' => '</div>',
+    '#attached' => ['library' => ['club_core/match_ratings']],
+    'rows' => [
+      '#type' => 'table',
+      '#header' => [t('Hráč'), t('Známka (0–10)'), t('Hráč zápasu')],
+      '#empty' => t('Nejdřív vyber základní sestavu nebo náhradníky.'),
+    ],
+    'refresh' => [
+      '#type' => 'submit',
+      '#value' => t('Načíst hráče z nominace'),
+      '#name' => 'club_ratings_refresh',
+      '#attributes' => ['data-club-ratings-refresh' => ''],
+      '#limit_validation_errors' => [['field_lineup'], ['field_substitutes'], ['club_ratings']],
+      '#validate' => [],
+      '#submit' => ['_club_core_ratings_refresh_submit'],
+      '#ajax' => ['callback' => '_club_core_ratings_refresh_ajax', 'wrapper' => 'club-ratings'],
+    ],
+  ];
+  $storage = \Drupal::entityTypeManager()->getStorage('node');
+  foreach ($storage->loadMultiple($players) as $pid => $player) {
+    $number = $player->hasField('field_number') ? $player->get('field_number')->value : NULL;
+    $element['rows'][$pid] = [
+      'player' => ['#markup' => ($number !== NULL && $number !== '' ? $number . ' · ' : '') . \Drupal\Component\Utility\Html::escape($player->label())],
+      'rating' => [
+        '#type' => 'number',
+        '#title' => t('Známka – @name', ['@name' => $player->label()]),
+        '#title_display' => 'invisible',
+        '#min' => 0,
+        '#max' => 10,
+        '#step' => 0.1,
+        '#size' => 5,
+        '#default_value' => $existing[$pid]['rating'] ?? NULL,
+      ],
+      'motm' => [
+        '#type' => 'checkbox',
+        '#title' => t('Hráč zápasu – @name', ['@name' => $player->label()]),
+        '#title_display' => 'invisible',
+        '#default_value' => $existing[$pid]['motm'] ?? FALSE,
+      ],
+    ];
+  }
+
+  // Původní widget zůstane (drží stav paragraphs), jen skrytý; tabulka sedí na jeho místě, tedy i ve stejném tabu.
+  $form['field_ratings']['widget']['#access'] = FALSE;
+  $form['field_ratings']['club_ratings'] = $element;
+  $form['#entity_builders'][] = '_club_core_ratings_entity_builder';
+}
+
+/**
+ * Hráči v sestavě a mezi náhradníky, v pořadí nominace.
+ */
+function _club_core_nominated(\Drupal\Core\Entity\FieldableEntityInterface $node): array {
+  $ids = [];
+  foreach (['field_lineup', 'field_substitutes'] as $field) {
+    if ($node->hasField($field)) {
+      foreach ($node->get($field) as $item) {
+        if ($item->target_id) {
+          $ids[] = (int) $item->target_id;
+        }
+      }
+    }
+  }
+  return array_values(array_unique($ids));
+}
+
+/**
+ * Submit tlačítka „Načíst hráče z nominace“: přečte nominaci z formuláře.
+ */
+function _club_core_ratings_refresh_submit(array &$form, \Drupal\Core\Form\FormStateInterface $form_state): void {
+  $form_object = $form_state->getFormObject();
+  $node = clone $form_object->getEntity();
+  $display = $form_object->getFormDisplay($form_state);
+  foreach (['field_lineup', 'field_substitutes'] as $field) {
+    // Widget sám převede vstup (autocomplete, select…) na target_id.
+    if (isset($form[$field]) && $widget = $display->getRenderer($field)) {
+      $widget->extractFormValues($node->get($field), $form, $form_state);
+    }
+  }
+  $form_state->set('club_ratings_players', _club_core_nominated($node));
+  $form_state->setRebuild();
+}
+
+/**
+ * AJAX callback: vrátí obnovenou tabulku známek.
+ */
+function _club_core_ratings_refresh_ajax(array $form): array {
+  return $form['field_ratings']['club_ratings'];
+}
+
+/**
+ * Entity builder: řádky tabulky -> paragraphs Hodnocení hráče.
+ */
+function _club_core_ratings_entity_builder(string $entity_type, \Drupal\node\NodeInterface $node, array &$form, \Drupal\Core\Form\FormStateInterface $form_state): void {
+  $rows = $form_state->getValue(['club_ratings', 'rows']);
+  if (!is_array($rows)) {
+    return;
+  }
+  $by_player = [];
+  foreach ($node->get('field_ratings')->referencedEntities() as $paragraph) {
+    $by_player[(int) $paragraph->get('field_player')->target_id] ??= $paragraph;
+  }
+  $storage = \Drupal::entityTypeManager()->getStorage('paragraph');
+  $items = [];
+  foreach ($rows as $pid => $row) {
+    $paragraph = $by_player[(int) $pid] ?? $storage->create(['type' => 'player_rating', 'field_player' => (int) $pid]);
+    $paragraph->set('field_rating', $row['rating'] === '' ? NULL : $row['rating']);
+    $paragraph->set('field_motm', (bool) $row['motm']);
+    $paragraph->setNeedsSave(TRUE);
+    $items[] = $paragraph;
+  }
+  $node->set('field_ratings', $items);
+}

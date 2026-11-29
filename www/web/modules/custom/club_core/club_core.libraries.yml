@@ -1,0 +1,8 @@
+match_ratings:
+  js:
+    js/match-ratings.js: {}
+  dependencies:
+    - core/drupal
+    - core/jquery
+    - core/once
+    - core/drupal.ajax
