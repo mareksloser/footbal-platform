@@ -2223,3 +2223,24 @@ function _club_url_string(string $value): ?string {
     return NULL;
   }
 }
+
+/**
+ * Implements hook_preprocess_field().
+ *
+ * Každý formátovaný text v plném zobrazení dostane typografii .club-prose
+ * (mezery mezi odstavci, odrážky, nadpisy), i když ho šablona sama neobalí –
+ * bloky, paragraphs bez vlastní šablony, taxonomie… Tailwind preflight jinak
+ * všechny okraje nuluje. Zkrácené texty v kartách (trimmed/summary) to nemění.
+ */
+function club_preprocess_field(array &$variables): void {
+  if (($variables['element']['#formatter'] ?? '') !== 'text_default') {
+    return;
+  }
+  foreach ($variables['items'] as &$item) {
+    $item['content'] = [
+      '#type' => 'container',
+      '#attributes' => ['class' => ['club-prose']],
+      'text' => $item['content'],
+    ];
+  }
+}
