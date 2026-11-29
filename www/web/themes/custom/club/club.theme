@@ -1174,6 +1174,7 @@ function _club_match_detail(NodeInterface $node, ?FieldableEntityInterface $team
   $status = _club_value($node, 'field_match_status');
   return [
     'events' => $events,
+    'ratings' => $ratings,
     'lineup' => $players('field_lineup'),
     'substitutes' => $players('field_substitutes'),
     'videos' => $videos,
@@ -1189,8 +1190,9 @@ function _club_match_detail(NodeInterface $node, ?FieldableEntityInterface $team
 /**
  * Známky hráčů v zápase z paragraphs Hodnocení hráče (pole field_ratings).
  *
- * @return array<int, array{value: string, tier: string}>
- *   Podle nid hráče: známka „7,5“ a pásmo low | mid | high | motm.
+ * @return array<int, array<string, mixed>>
+ *   Podle nid hráče, od nejlepší známky: value „7,5“, tier low | mid | high, motm (bool),
+ *   name, url, number, partner.
  */
 function _club_match_ratings(NodeInterface $match, CacheableMetadata $cache): array {
   if (!$match->hasField('field_ratings')) {
@@ -1199,19 +1201,28 @@ function _club_match_ratings(NodeInterface $match, CacheableMetadata $cache): ar
   $ratings = [];
   foreach ($match->get('field_ratings')->referencedEntities() as $item) {
     $cache->addCacheableDependency($item);
-    $pid = (int) ($item->hasField('field_player') ? $item->get('field_player')->target_id : 0);
+    $player = _club_ref($item, 'field_player');
     $value = _club_value($item, 'field_rating');
-    if (!$pid || $value === NULL) {
+    if (!$player || $value === NULL) {
       continue;
     }
+    $cache->addCacheableDependency($player);
     $value = (float) $value;
     // shortcut: hranice pásem jsou pevné (6 a 7), do nastavení tématu až když je bude potřeba měnit.
     $tier = $value >= 7 ? 'high' : ($value >= 6 ? 'mid' : 'low');
-    $ratings[$pid] = [
+    $ratings[(int) $player->id()] = [
       'value' => number_format($value, 1, ',', ''),
-      'tier' => _club_value($item, 'field_motm') ? 'motm' : $tier,
+      'score' => $value,
+      'tier' => $tier,
+      'motm' => (bool) _club_value($item, 'field_motm'),
+      // Pro výpis bez vyplněné sestavy.
+      'name' => $player->label(),
+      'url' => $player->toUrl()->toString(),
+      'number' => _club_value($player, 'field_number'),
+      'partner' => (bool) _club_ref($player, 'field_home_club'),
     ];
   }
+  uasort($ratings, static fn($a, $b) => $b['score'] <=> $a['score']);
   return $ratings;
 }
 

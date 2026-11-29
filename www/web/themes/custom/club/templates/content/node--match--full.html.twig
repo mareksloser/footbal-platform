@@ -33,7 +33,7 @@
           {% endif %}
           <h1 class="cond text-4xl sm:text-6xl font-bold leading-[.95] text-balance">
             <span class="sm:inline block">{{ club.home_name }}</span>
-              <span class="tnum whitespace-nowrap {{ played ? {V: 'text-win', R: 'text-draw', P: 'text-loss'}[club.result]|default('text-redink') : 'text-muted' }}">
+            <span class="tnum whitespace-nowrap {{ played ? {V: 'text-win', R: 'text-draw', P: 'text-loss'}[club.result]|default('text-redink') : 'text-muted' }}">
               {% if played %}{{ club.home_score }}:{{ club.away_score }}{% else %}–{% endif %}
             </span>
             <span class="sm:inline block">{{ club.away_name }}</span>
@@ -118,26 +118,34 @@
         </div>
       {% endif %}
 
-      {% if match.lineup or match.substitutes %}
+      {# Bez vyplněné sestavy se známky vypíšou samostatně, od nejlepší. #}
+      {% set lineup_groups = match.lineup or match.substitutes
+        ? [{title: 'Sestava', items: match.lineup}, {title: 'Náhradníci', items: match.substitutes}]
+        : [{title: 'Hodnocení hráčů', items: match.ratings|map(r => r|merge({rating: r}))}] %}
+      {% if match.lineup or match.substitutes or match.ratings %}
         {% set rating_class = {
           low: 'bg-rating-low text-white',
           mid: 'bg-rating-mid text-black',
           high: 'bg-rating-high text-white',
-          motm: 'bg-motm text-black',
         } %}
         <div class="club-card">
-          {% for group in [{title: 'Sestava', items: match.lineup}, {title: 'Náhradníci', items: match.substitutes}] %}
+          {% for group in lineup_groups %}
             {% if group.items %}
               <h2 class="cond text-2xl font-bold {{ loop.first ? 'mb-3' : 'mt-6 mb-2 text-xl' }}">{{ group.title }}</h2>
               <ul class="text-sm space-y-1.5">
                 {% for p in group.items %}
-                  <li class="flex gap-3">
+                  <li class="flex items-center gap-3">
                     <span class="w-6 text-right tnum font-semibold {{ p.partner ? 'text-blueink' : (loop.parent.loop.first ? 'text-redink' : 'text-muted') }}">{{ p.number }}</span>
                     <a href="{{ p.url }}" class="hover:text-redink">{{ p.name }}</a>
                     {% if p.rating %}
-                      <span class="ml-auto shrink-0 min-w-9 h-6 px-1.5 grid place-items-center rounded text-xs font-bold tnum {{ rating_class[p.rating.tier] }}"{% if p.rating.tier == 'motm' %} title="Hráč zápasu"{% endif %}>
-                        {%- if p.rating.tier == 'motm' %}<span class="sr-only">Hráč zápasu, známka </span>{% else %}<span class="sr-only">Známka </span>{% endif -%}
-                        {{ p.rating.value }}
+                      {% if p.rating.motm %}
+                        <span class="ml-auto shrink-0 text-motm" title="Hráč zápasu">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9z"/></svg>
+                          <span class="sr-only">Hráč zápasu</span>
+                        </span>
+                      {% endif %}
+                      <span class="{{ p.rating.motm ? '' : 'ml-auto' }} shrink-0 min-w-9 h-6 px-1.5 grid place-items-center rounded text-xs font-bold tnum {{ rating_class[p.rating.tier] }}">
+                        <span class="sr-only">Známka </span>{{ p.rating.value }}
                       </span>
                     {% endif %}
                   </li>
