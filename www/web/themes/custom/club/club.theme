@@ -98,6 +98,10 @@ function _club_color_definitions(): array {
     'blueink' => ['Doplňková barva – text', '#1c4ea8', '#80a6f0'],
     'win' => ['Výhra', '#16803d', '#22a050'],
     'draw' => ['Remíza', '#787e88', '#6e747e'],
+    'rating_low' => ['Známka – slabý výkon (pod 6)', '#d3012b', '#e5394f'],
+    'rating_mid' => ['Známka – průměrný výkon (6–6,9)', '#e5b800', '#f2c94c'],
+    'rating_high' => ['Známka – dobrý výkon (7 a víc)', '#16803d', '#22a050'],
+    'motm' => ['Hráč zápasu (MOTM)', '#c9a227', '#d4af37'],
   ];
 }
 
@@ -1116,8 +1120,9 @@ function _club_match_detail(NodeInterface $node, ?FieldableEntityInterface $team
   }
   unset($event);
 
-  // Sestava a náhradníci.
-  $players = static function (string $field) use ($node, $cache): array {
+  // Sestava a náhradníci, se známkou hráče, pokud ji zápas má.
+  $ratings = _club_match_ratings($node, $cache);
+  $players = static function (string $field) use ($node, $cache, $ratings): array {
     if (!$node->hasField($field)) {
       return [];
     }
@@ -1129,6 +1134,7 @@ function _club_match_detail(NodeInterface $node, ?FieldableEntityInterface $team
         'url' => $player->toUrl()->toString(),
         'number' => _club_value($player, 'field_number'),
         'partner' => (bool) _club_ref($player, 'field_home_club'),
+        'rating' => $ratings[(int) $player->id()] ?? NULL,
       ];
     }
     return $list;
@@ -1177,6 +1183,35 @@ function _club_match_detail(NodeInterface $node, ?FieldableEntityInterface $team
     'status' => $status,
     'status_label' => in_array($status, ['postponed', 'cancelled'], TRUE) ? _club_list_label($node, 'field_match_status') : NULL,
   ];
+}
+
+/**
+ * Známky hráčů v zápase z paragraphs Hodnocení hráče (pole field_ratings).
+ *
+ * @return array<int, array{value: string, tier: string}>
+ *   Podle nid hráče: známka „7,5“ a pásmo low | mid | high | motm.
+ */
+function _club_match_ratings(NodeInterface $match, CacheableMetadata $cache): array {
+  if (!$match->hasField('field_ratings')) {
+    return [];
+  }
+  $ratings = [];
+  foreach ($match->get('field_ratings')->referencedEntities() as $item) {
+    $cache->addCacheableDependency($item);
+    $pid = (int) ($item->hasField('field_player') ? $item->get('field_player')->target_id : 0);
+    $value = _club_value($item, 'field_rating');
+    if (!$pid || $value === NULL) {
+      continue;
+    }
+    $value = (float) $value;
+    // shortcut: hranice pásem jsou pevné (6 a 7), do nastavení tématu až když je bude potřeba měnit.
+    $tier = $value >= 7 ? 'high' : ($value >= 6 ? 'mid' : 'low');
+    $ratings[$pid] = [
+      'value' => number_format($value, 1, ',', ''),
+      'tier' => _club_value($item, 'field_motm') ? 'motm' : $tier,
+    ];
+  }
+  return $ratings;
 }
 
 /**
