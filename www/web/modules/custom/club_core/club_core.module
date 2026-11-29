@@ -143,3 +143,61 @@ function club_core_block_build_alter(array &$build, \Drupal\Core\Block\BlockPlug
     $build['#cache']['tags'][] = 'node_list:team';
   }
 }
+
+/**
+ * Pořadí známek podle nominace zápasu.
+ *
+ * @param int[] $wanted
+ *   Hráči v základní sestavě a mezi náhradníky, v pořadí nominace.
+ * @param int[] $existing
+ *   Hráč u každého stávajícího paragraphu Hodnocení hráče (klíč = pozice).
+ *
+ * @return array<int, int|null>
+ *   Hráč => pozice stávajícího paragraphu, NULL = založit nový.
+ */
+function _club_core_rating_plan(array $wanted, array $existing): array {
+  $plan = [];
+  foreach (array_unique($wanted) as $pid) {
+    $position = array_search($pid, $existing, TRUE);
+    $plan[$pid] = $position === FALSE ? NULL : $position;
+  }
+  return $plan;
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_presave() for node.
+ *
+ * Známky zápasu (field_ratings) kopírují nominaci: hráč odebraný ze sestavy
+ * i náhradníků přijde o svůj řádek, nově nominovaný dostane prázdný řádek,
+ * pořadí odpovídá nominaci. Bez nominace se známky nemění.
+ */
+function club_core_node_presave(\Drupal\node\NodeInterface $node): void {
+  if ($node->bundle() !== 'match' || !$node->hasField('field_ratings') || !\Drupal::entityTypeManager()->hasDefinition('paragraph')) {
+    return;
+  }
+  $wanted = [];
+  foreach (['field_lineup', 'field_substitutes'] as $field) {
+    if ($node->hasField($field)) {
+      foreach ($node->get($field) as $item) {
+        if ($item->target_id) {
+          $wanted[] = (int) $item->target_id;
+        }
+      }
+    }
+  }
+  if (!$wanted) {
+    return;
+  }
+
+  $paragraphs = $node->get('field_ratings')->referencedEntities();
+  $existing = array_map(static fn($p) => $p->hasField('field_player') ? (int) $p->get('field_player')->target_id : 0, $paragraphs);
+  $storage = \Drupal::entityTypeManager()->getStorage('paragraph');
+  $items = [];
+  foreach (_club_core_rating_plan($wanted, $existing) as $pid => $position) {
+    $items[] = $position === NULL
+      ? $storage->create(['type' => 'player_rating', 'field_player' => $pid])
+      : $paragraphs[$position];
+  }
+  // Nové paragraphs uloží Entity Reference Revisions při uložení zápasu.
+  $node->set('field_ratings', $items);
+}
