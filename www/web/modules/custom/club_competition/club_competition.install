@@ -56,3 +56,26 @@ function club_competition_update_10002(): string {
   }
   return (string) t('Turnaje mají titulní obrázek a archiv na /turnaje.');
 }
+
+/**
+ * Doinstaluje všechna chybějící pole soutěží, fází, účastníků a zápasů.
+ *
+ * Bez nich Drupal hodnoty z formuláře tiše zahodí (pole se uloží prázdné).
+ */
+function club_competition_update_10003(): string {
+  $field_manager = \Drupal::service('entity_field.manager');
+  $field_manager->clearCachedFieldDefinitions();
+  $update_manager = \Drupal::entityDefinitionUpdateManager();
+  $installed = [];
+  foreach (['club_competition', 'club_competition_stage', 'club_competition_participant', 'club_competition_match'] as $type) {
+    foreach ($field_manager->getFieldStorageDefinitions($type) as $name => $definition) {
+      if (!$definition->hasCustomStorage() && !$update_manager->getFieldStorageDefinition($name, $type)) {
+        $update_manager->installFieldStorageDefinition($name, $type, 'club_competition', $definition);
+        $installed[] = "$type.$name";
+      }
+    }
+  }
+  return $installed
+    ? (string) t('Doinstalovaná pole: @fields.', ['@fields' => implode(', ', $installed)])
+    : (string) t('Všechna pole už byla nainstalovaná.');
+}
