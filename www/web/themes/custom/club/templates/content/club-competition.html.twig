@@ -90,16 +90,23 @@
     </div>
   </header>
 
-  {# --- Části turnaje --- #}
+  {# --- Části turnaje ---
+     Položky se zalamují (nic se neschová za okraj). Na mobilu jsou skupiny
+     jen kulaté „A“, „B“ … – slovo „Skupina“ zůstává pro čtečky. #}
   {% if page.nav|length > 1 %}
     <nav aria-label="Části turnaje" class="border-b border-line bg-bg">
-      <ul class="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <ul class="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center gap-2">
         {% for link in page.nav %}
-          <li class="shrink-0">
+          <li>
             <a href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}
-               class="inline-flex items-center h-8 px-3.5 rounded-full text-sm font-semibold whitespace-nowrap
-                 {{ link.active ? 'bg-ink text-bg' : (link.group ? 'text-muted hover:text-ink hover:bg-surface' : 'border border-line hover:bg-surface') }}">
-              {{ link.label }}
+               class="inline-flex items-center justify-center h-8 rounded-full text-sm font-semibold whitespace-nowrap
+                 {{ link.group ? 'max-sm:w-8 sm:px-3.5' : 'px-3.5' }}
+                 {{ link.active ? 'bg-ink text-bg' : (link.group ? 'text-muted bg-surface sm:bg-transparent hover:text-ink hover:bg-surface' : 'border border-line hover:bg-surface') }}">
+              {% if link.group %}
+                <span class="max-sm:sr-only">Skupina&nbsp;</span>{{ link.label|replace({'Skupina ': ''}) }}
+              {% else %}
+                {{ link.label }}
+              {% endif %}
             </a>
           </li>
         {% endfor %}
