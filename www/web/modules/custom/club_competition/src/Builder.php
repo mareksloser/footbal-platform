@@ -6,12 +6,22 @@ namespace Drupal\club_competition;
 
 use Drupal\club_competition\Entity\Competition;
 use Drupal\club_competition\Entity\CompetitionMatch;
+use Drupal\club_competition\Entity\Stage;
+use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Url;
 
 /**
- * Data pro výpis soutěže na webu (tabulky skupin a pavouk).
+ * Data pro výpis soutěže na webu: info box, tabulky skupin, pavouk.
  */
 final class Builder {
+
+  public const STATES = [
+    'draft' => 'Koncept',
+    'planned' => 'Plánovaný',
+    'running' => 'Probíhá',
+    'finished' => 'Ukončený',
+  ];
 
   /**
    * Názvy zápasů podle ID („ČF 2“, „Finále“) pro popisky „Vítěz ČF 2“.
@@ -23,37 +33,48 @@ final class Builder {
    */
   private array $labels = [];
 
+  /**
+   * Účastníci propojení s týmem klubu (zvýraznění).
+   */
+  private array $ours = [];
+
+  /**
+   * Fáze soutěže podle pořadí.
+   *
+   * @var \Drupal\club_competition\Entity\Stage[]
+   */
+  private array $stages = [];
+
+  /**
+   * Zápasy podle ID fáze.
+   *
+   * @var array<int, \Drupal\club_competition\Entity\CompetitionMatch[]>
+   */
+  private array $byStage = [];
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly FormatManager $formats,
     private readonly Resolver $resolver,
   ) {}
 
-  public function build(Competition $competition): array {
-    $this->labels = [];
-    $ours = [];
-    foreach ($this->resolver->participants($competition) as $id => $participant) {
-      $this->labels[$id] = $participant->label();
-      if ($participant->get('team')->target_id) {
-        $ours[$id] = TRUE;
-      }
-    }
-
-    $by_stage = [];
-    foreach ($this->resolver->loadMatches($competition) as $match) {
-      $by_stage[$match->get('stage')->target_id][] = $match;
-    }
-
-    $stages = $this->resolver->stages($competition);
-    $this->names = [];
-    foreach ($stages as $id => $stage) {
-      $this->nameMatches($by_stage[$id] ?? [], $this->layout($stage->get('format')->value));
-    }
-
+  /**
+   * Tabulky a pavouky – celá soutěž, jedna fáze, nebo jedna skupina.
+   */
+  public function build(Competition $competition, ?Stage $only = NULL, ?string $group = NULL): array {
+    $this->load($competition);
     $out = [];
-    foreach ($stages as $id => $stage) {
-      $matches = $by_stage[$id] ?? [];
-      $item = ['label' => $stage->label(), 'layout' => $this->layout($stage->get('format')->value)];
+    foreach ($this->stages as $id => $stage) {
+      if ($only && $only->id() != $id) {
+        continue;
+      }
+      $matches = $this->byStage[$id] ?? [];
+      $item = [
+        // Na stránce jedné fáze je její název už v titulku stránky.
+        'label' => $only ? NULL : $stage->label(),
+        'url' => $only ? NULL : $this->stageUrl($competition, $stage),
+        'layout' => $this->layout($stage),
+      ];
       if ($item['layout'] === 'bracket') {
         foreach ($matches as $match) {
           $item['rounds'][(int) $match->get('round')->value]['matches'][] = $this->match($match);
@@ -64,25 +85,26 @@ final class Builder {
         }
       }
       else {
-        $groups = [];
-        foreach ($matches as $match) {
-          $groups[$match->get('group_name')->value][] = $match;
-        }
-        ksort($groups);
+        $groups = $this->groups($matches);
         $advance = $stage->int('advance');
         foreach ($groups as $name => $group_matches) {
+          if ($group !== NULL && $name !== $group) {
+            continue;
+          }
           $rows = [];
           foreach ($this->resolver->table($competition, $group_matches) as $i => $row) {
             $rows[] = $row + [
               'rank' => $i + 1,
               'label' => $this->labels[$row['team']] ?? '?',
-              'ours' => isset($ours[$row['team']]),
-              'advances' => $i < $advance && $this->hasNextStage($stages, $id),
+              'ours' => isset($this->ours[$row['team']]),
+              'advances' => $i < $advance && $this->hasNextStage($id),
             ];
           }
           usort($group_matches, fn($a, $b) => (int) $a->get('round')->value <=> (int) $b->get('round')->value);
           $item['groups'][] = [
             'name' => count($groups) > 1 ? 'Skupina ' . $name : '',
+            // Samostatná stránka skupiny – na ní samotné už odkaz nedává smysl.
+            'url' => $group === NULL && count($groups) > 1 ? $this->stageUrl($competition, $stage, $name) : NULL,
             'rows' => $rows,
             'matches' => array_map($this->match(...), $group_matches),
           ];
@@ -95,14 +117,73 @@ final class Builder {
       '#theme' => 'club_competition_standings',
       '#stages' => $out,
       '#attached' => ['library' => ['club_competition/competition']],
+      '#cache' => ['tags' => $this->cacheTags($competition)],
+    ];
+  }
+
+  /**
+   * Přehledový box na začátku detailu turnaje.
+   */
+  public function box(Competition $competition): array {
+    $this->load($competition);
+    $date = fn(string $field) => ($value = $competition->get($field)->value)
+      ? \Drupal::service('date.formatter')->format((int) $value, 'custom', 'j. n. Y H:i')
+      : NULL;
+
+    $links = [];
+    foreach ($this->stages as $id => $stage) {
+      $link = ['label' => $stage->label(), 'url' => $this->stageUrl($competition, $stage), 'children' => []];
+      $groups = $this->layout($stage) === 'groups' ? array_keys($this->groups($this->byStage[$id] ?? [])) : [];
+      if (count($groups) > 1) {
+        foreach ($groups as $name) {
+          $link['children'][] = ['label' => 'Skupina ' . $name, 'url' => $this->stageUrl($competition, $stage, $name)];
+        }
+      }
+      $links[] = $link;
+    }
+
+    $state = $this->state($competition);
+    return [
+      '#theme' => 'club_competition_box',
+      '#state' => $state,
+      '#state_label' => self::STATES[$state],
+      '#teams' => count($this->labels),
+      '#start' => $date('date_start'),
+      '#end' => $date('date_end'),
+      '#rules' => ($rules = $competition->get('rules')->value) ? UrlHelper::stripDangerousProtocols($rules) : NULL,
+      '#contact' => $competition->get('contact')->value,
+      '#links' => $links,
+      '#placings' => $this->placings(),
+      '#attached' => ['library' => ['club_competition/competition']],
       '#cache' => [
-        'tags' => array_merge($competition->getCacheTags(), [
-          'club_competition_match_list',
-          'club_competition_stage_list',
-          'club_competition_participant_list',
-        ]),
+        'tags' => $this->cacheTags($competition),
+        // Plánovaný → probíhá podle data začátku.
+        'max-age' => $state === 'planned' && $competition->get('date_start')->value
+          ? max(0, (int) $competition->get('date_start')->value - \Drupal::time()->getRequestTime())
+          : -1,
       ],
     ];
+  }
+
+  /**
+   * Stav turnaje pro návštěvníky.
+   */
+  public function state(Competition $competition): string {
+    $this->load($competition);
+    if (!$competition->isPublished()) {
+      return 'draft';
+    }
+    $now = \Drupal::time()->getRequestTime();
+    $start = (int) $competition->get('date_start')->value;
+    $end = (int) $competition->get('date_end')->value;
+    $matches = array_merge([], ...array_values($this->byStage));
+    $decided = $matches && !array_filter($matches, fn($m) => !$m->isDecided());
+    $played = (bool) array_filter($matches, fn($m) => $m->get('status')->value === CompetitionMatch::STATUS_PLAYED);
+    return match (TRUE) {
+      $decided || ($end && $now > $end) => 'finished',
+      $played || ($start && $now >= $start) => 'running',
+      default => 'planned',
+    };
   }
 
   /**
@@ -122,10 +203,100 @@ final class Builder {
   }
 
   /**
-   * Název zápasu („ČF 2“, „Sk. A“) – platí po zavolání build().
+   * Název zápasu („ČF 2“, „Sk. A“) – platí po zavolání build() nebo box().
    */
   public function matchName(CompetitionMatch $match): string {
     return $this->names[$match->id()] ?? '';
+  }
+
+  /**
+   * Stránka, kde zápas je: skupina, nebo celá fáze (pavouk).
+   */
+  public function matchUrl(CompetitionMatch $match): Url {
+    $competition = $match->get('competition')->entity;
+    $stage = $match->get('stage')->entity;
+    $group = $match->get('group_name')->value;
+    $this->load($competition);
+    $multi = $group !== '' && count($this->groups($this->byStage[$stage->id()] ?? [])) > 1;
+    $url = $this->stageUrl($competition, $stage, $multi ? $group : NULL);
+    return $url->setOption('fragment', 'zapas-' . $match->id());
+  }
+
+  public function stageUrl(Competition $competition, Stage $stage, ?string $group = NULL): Url {
+    return Url::fromRoute('club_competition.stage', [
+      'club_competition' => $competition->id(),
+      'club_competition_stage' => $stage->id(),
+      'group' => $group === NULL ? '' : strtolower($group),
+    ]);
+  }
+
+  private function load(Competition $competition): void {
+    $this->labels = $this->ours = [];
+    foreach ($this->resolver->participants($competition) as $id => $participant) {
+      $this->labels[$id] = $participant->label();
+      if ($participant->get('team')->target_id) {
+        $this->ours[$id] = TRUE;
+      }
+    }
+    $this->byStage = [];
+    foreach ($this->resolver->loadMatches($competition) as $match) {
+      $this->byStage[$match->get('stage')->target_id][] = $match;
+    }
+    $this->stages = $this->resolver->stages($competition);
+    $this->names = [];
+    foreach ($this->stages as $id => $stage) {
+      $this->nameMatches($this->byStage[$id] ?? [], $this->layout($stage));
+    }
+  }
+
+  /**
+   * Konečné umístění [místo => tým] – z finále a zápasu o 3. místo poslední
+   * fáze, nebo z tabulky, když poslední fáze je jedna dohraná skupina.
+   */
+  private function placings(): array {
+    $stage = end($this->stages);
+    if (!$stage) {
+      return [];
+    }
+    $matches = $this->byStage[$stage->id()] ?? [];
+    $places = [];
+    if ($this->layout($stage) === 'bracket') {
+      $last = max(array_map(fn($m) => (int) $m->get('round')->value, $matches) ?: [0]);
+      foreach ($matches as $match) {
+        if ((int) $match->get('round')->value === $last && ($outcome = $match->outcome())) {
+          $offset = (int) $match->get('position')->value === 1 ? 3 : 1;
+          $places[$offset] = $outcome[0];
+          $places[$offset + 1] = $outcome[1];
+        }
+      }
+      // Bez rozhodnutého finále nejde o konečné pořadí.
+      if (!isset($places[1])) {
+        return [];
+      }
+    }
+    elseif (count($this->groups($matches)) === 1 && $matches && !array_filter($matches, fn($m) => !$m->isDecided())) {
+      foreach ($this->resolver->table($stage->get('competition')->entity, $matches) as $i => $row) {
+        $places[$i + 1] = $row['team'];
+      }
+    }
+    ksort($places);
+    $out = [];
+    foreach (array_filter($places) as $rank => $team) {
+      $out[] = ['rank' => $rank, 'label' => $this->labels[$team] ?? '?', 'ours' => isset($this->ours[$team])];
+    }
+    return $out;
+  }
+
+  /**
+   * Zápasy podle skupiny (písmeno => zápasy), seřazené.
+   */
+  private function groups(array $matches): array {
+    $groups = [];
+    foreach ($matches as $match) {
+      $groups[$match->get('group_name')->value][] = $match;
+    }
+    ksort($groups);
+    return $groups;
   }
 
   private function match(CompetitionMatch $match): array {
@@ -139,6 +310,9 @@ final class Builder {
     $winner = $match->outcome()[0] ?? NULL;
     $start = $match->get('start')->value;
     return [
+      'id' => $match->id(),
+      'anchor' => 'zapas-' . $match->id(),
+      'url' => Url::fromRoute('club_competition.match', ['club_competition_match' => $match->id()])->toString(),
       'name' => $this->matchName($match),
       'home' => $this->slotLabel($match, 'home'),
       'away' => $this->slotLabel($match, 'away'),
@@ -175,16 +349,25 @@ final class Builder {
     return ['Finále', 'Semifinále', 'Čtvrtfinále', 'Osmifinále'][$last - $round] ?? $round . '. kolo';
   }
 
-  private function layout(?string $format): string {
+  private function layout(Stage $stage): string {
+    $format = $stage->get('format')->value;
     return $format && $this->formats->hasDefinition($format)
       ? $this->formats->getDefinition($format)['layout'] ?? 'groups'
       : 'groups';
   }
 
-  private function hasNextStage(array $stages, $id): bool {
-    $keys = array_keys($stages);
-    $next = $stages[$keys[array_search($id, $keys) + 1] ?? NULL] ?? NULL;
+  private function hasNextStage($id): bool {
+    $keys = array_keys($this->stages);
+    $next = $this->stages[$keys[array_search($id, $keys) + 1] ?? NULL] ?? NULL;
     return $next && $next->get('source')->value === 'previous';
+  }
+
+  private function cacheTags(Competition $competition): array {
+    return array_merge($competition->getCacheTags(), [
+      'club_competition_match_list',
+      'club_competition_stage_list',
+      'club_competition_participant_list',
+    ]);
   }
 
 }

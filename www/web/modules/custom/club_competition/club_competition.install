@@ -1,0 +1,24 @@
+<?php
+
+/**
+ * @file
+ * Instalace a aktualizace modulu Club Competition.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Detail turnaje: popis, začátek a konec, pravidla, kontakt.
+ */
+function club_competition_update_10001(): string {
+  $field_manager = \Drupal::service('entity_field.manager');
+  $field_manager->clearCachedFieldDefinitions();
+  $definitions = $field_manager->getFieldStorageDefinitions('club_competition');
+  $update_manager = \Drupal::entityDefinitionUpdateManager();
+  foreach (['description', 'date_start', 'date_end', 'rules', 'contact'] as $name) {
+    if (!$update_manager->getFieldStorageDefinition($name, 'club_competition')) {
+      $update_manager->installFieldStorageDefinition($name, 'club_competition', 'club_competition', $definitions[$name]);
+    }
+  }
+  return (string) t('Soutěže mají popis, termín, pravidla a kontakt.');
+}

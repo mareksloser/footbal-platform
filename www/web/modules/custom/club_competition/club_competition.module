@@ -21,14 +21,29 @@ function club_competition_theme(): array {
     'club_competition_standings' => [
       'variables' => ['stages' => []],
     ],
+    'club_competition_box' => [
+      'variables' => [
+        'state' => NULL,
+        'state_label' => NULL,
+        'teams' => 0,
+        'start' => NULL,
+        'end' => NULL,
+        'rules' => NULL,
+        'contact' => NULL,
+        'links' => [],
+        'placings' => [],
+      ],
+    ],
   ];
 }
 
 /**
- * Implements hook_ENTITY_TYPE_view() – tabulky a pavouk na stránce soutěže.
+ * Implements hook_ENTITY_TYPE_view() – přehled, popis, tabulky a pavouk na detailu turnaje.
  */
 function club_competition_club_competition_view(array &$build, Competition $competition, EntityViewDisplayInterface $display, string $view_mode): void {
-  $build['competition'] = \Drupal::service('club_competition.builder')->build($competition);
+  $builder = \Drupal::service('club_competition.builder');
+  $build['box'] = $builder->box($competition) + ['#weight' => -10];
+  $build['competition'] = $builder->build($competition) + ['#weight' => 10];
 }
 
 /**

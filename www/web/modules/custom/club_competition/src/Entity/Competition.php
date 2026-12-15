@@ -92,7 +92,34 @@ class Competition extends ContentEntityBase implements EntityPublishedInterface 
       ->setDefaultValue('points,h2h,gd,gf')
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 8]);
 
-    $fields['status']->setDisplayOptions('form', ['type' => 'boolean_checkbox', 'weight' => 20]);
+    $fields['description'] = BaseFieldDefinition::create('text_long')
+      ->setLabel(t('Popis turnaje'))
+      ->setDescription(t('O co jde, jak bude turnaj probíhat, program dne …'))
+      ->setDisplayOptions('form', ['type' => 'text_textarea', 'weight' => 2, 'settings' => ['rows' => 8]])
+      ->setDisplayOptions('view', ['type' => 'text_default', 'label' => 'hidden', 'weight' => 0]);
+
+    $fields['date_start'] = BaseFieldDefinition::create('timestamp')
+      ->setLabel(t('Začátek'))
+      ->setDisplayOptions('form', ['type' => 'datetime_timestamp', 'weight' => 3]);
+    $fields['date_end'] = BaseFieldDefinition::create('timestamp')
+      ->setLabel(t('Konec'))
+      ->setDisplayOptions('form', ['type' => 'datetime_timestamp', 'weight' => 3]);
+
+    $fields['rules'] = BaseFieldDefinition::create('uri')
+      ->setLabel(t('Odkaz na pravidla'))
+      ->setDescription(t('Celá adresa, např. https://… na PDF nebo stránku s pravidly.'))
+      ->setDisplayOptions('form', ['type' => 'uri', 'weight' => 4]);
+
+    $fields['contact'] = BaseFieldDefinition::create('string_long')
+      ->setLabel(t('Kontakt na pořadatele'))
+      ->setDescription(t('Jméno, telefon, e-mail – zobrazí se v přehledu turnaje.'))
+      ->setDisplayOptions('form', ['type' => 'string_textarea', 'weight' => 4, 'settings' => ['rows' => 2]]);
+
+    $fields['status']
+      ->setLabel(t('Aktivní'))
+      ->setDescription(t('Bez zaškrtnutí je turnaj koncept – na webu ho vidí jen správci.'))
+      ->setDefaultValue(FALSE)
+      ->setDisplayOptions('form', ['type' => 'boolean_checkbox', 'weight' => 20]);
 
     return $fields;
   }

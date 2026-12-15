@@ -20,10 +20,26 @@ final class ManageController extends ControllerBase {
     $builder = \Drupal::service('club_competition.builder');
     $query = ['query' => ['competition' => $club_competition->id()]];
 
-    $build['view'] = [
-      '#markup' => Link::fromTextAndUrl($this->t('Zobrazit na webu'), $club_competition->toUrl())->toString(),
-      '#prefix' => '<p>',
-      '#suffix' => '</p>',
+    $state = $builder->state($club_competition);
+    $build['state'] = [
+      '#type' => 'container',
+      'text' => [
+        '#markup' => $this->t('Stav: <strong>@state</strong>', ['@state' => $builder::STATES[$state]]),
+        '#prefix' => '<p>',
+        '#suffix' => ' · ',
+      ],
+      'view' => [
+        '#type' => 'link',
+        '#title' => $this->t('Zobrazit na webu'),
+        '#url' => $club_competition->toUrl(),
+        '#suffix' => '</p>',
+      ],
+      'toggle' => [
+        '#type' => 'link',
+        '#title' => $club_competition->isPublished() ? $this->t('Vrátit do konceptu') : $this->t('Aktivovat turnaj'),
+        '#url' => Url::fromRoute('club_competition.toggle', ['club_competition' => $club_competition->id()]),
+        '#attributes' => ['class' => ['button', $club_competition->isPublished() ? 'button--danger' : 'button--primary']],
+      ],
     ];
 
     $participants = $resolver->participants($club_competition);
@@ -86,6 +102,7 @@ final class ManageController extends ControllerBase {
           $score .= sprintf(' (pen. %d:%d)', $match->score('home', 'penalties'), $match->score('away', 'penalties'));
         }
         $rows[] = [
+          ['#markup' => Link::fromTextAndUrl('#' . $match->id(), Url::fromRoute('club_competition.match', ['club_competition_match' => $match->id()]))->toString()],
           ['#markup' => $match->get('group_name')->value ? $match->get('group_name')->value . ' / ' . $match->get('round')->value . '. kolo' : $builder->matchName($match)],
           ['#markup' => $builder->slotLabel($match, 'home')],
           ['#markup' => $builder->slotLabel($match, 'away')],
@@ -100,7 +117,7 @@ final class ManageController extends ControllerBase {
         '#open' => TRUE,
         'table' => [
           '#type' => 'table',
-          '#header' => [$this->t('Kolo'), $this->t('Domácí'), $this->t('Hosté'), $this->t('Skóre'), $this->t('Stav'), ''],
+          '#header' => [$this->t('ID'), $this->t('Kolo'), $this->t('Domácí'), $this->t('Hosté'), $this->t('Skóre'), $this->t('Stav'), ''],
           '#empty' => $this->t('Zápasy ještě nejsou – u fáze klikněte na „Vygenerovat zápasy“.'),
         ] + $rows,
       ];

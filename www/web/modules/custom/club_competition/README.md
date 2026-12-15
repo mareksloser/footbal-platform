@@ -12,6 +12,36 @@ drush en club_competition && drush cr
 *Obsah › Soutěže* (`/admin/content/competition`). Oprávnění
 **Spravovat soutěže a turnaje**.
 
+Po aktualizaci kódu: `drush updb` (přidá popis, termín, pravidla a kontakt).
+
+## Koncept a aktivní turnaj
+
+Nový turnaj je **koncept** – na webu ho vidí jen správci, takže ho jde v klidu
+připravit (účastníci, fáze, rozpis). Tlačítko **Aktivovat turnaj** na správě
+(nebo operace ve výpisu soutěží) ho zveřejní, **Vrátit do konceptu** skryje.
+
+Návštěvníci vidí stav podle termínu a výsledků:
+
+| Stav | Kdy |
+|---|---|
+| Koncept | turnaj není aktivní |
+| Plánovaný | před začátkem a bez odehraného zápasu |
+| Probíhá | po začátku, nebo je odehraný aspoň jeden zápas |
+| Ukončený | všechny zápasy rozhodnuté, nebo po konci |
+
+## Stránky na webu
+
+| URL | Co ukazuje |
+|---|---|
+| `/soutez/1` | detail: přehledový box, popis, všechny tabulky a pavouk |
+| `/soutez/1/faze/3` | jedna fáze (všechny skupiny / pavouk) |
+| `/soutez/1/faze/3/a` | jen skupina A |
+| `/soutez/zapas/45` | trvalý odkaz na zápas #45 – přesměruje na jeho skupinu / pavouk a zápas žlutě zvýrazní |
+
+Přehledový box: stav, počet týmů, začátek a konec, odkaz na pravidla, odkazy
+na fáze a skupiny, konečné umístění (po finále a zápasu o 3. místo, nebo po
+dohrání jediné skupiny) a kontakt na pořadatele. Tabulky jsou pod sebou.
+
 ## Jak to funguje
 
 Soutěž = účastníci + fáze. Každá fáze má formát a ví, kdo v ní hraje:
@@ -42,13 +72,12 @@ Bodování (3/1/0) a pořadí kritérií při rovnosti bodů
 
 ## Příklad: 12 týmů, 4 skupiny, play-off
 
-1. Přidat soutěž, 12 účastníků s nasazením.
+1. Přidat soutěž (popis, termín, pravidla, kontakt), 12 účastníků s nasazením.
 2. Fáze **Skupiny**: Každý s každým, 4 skupiny, postupuje 2.
 3. Fáze **Play-off** (pořadí 1): Play-off, Postupující z předchozí fáze, zápas o 3. místo.
 4. U obou fází **Vygenerovat zápasy**. Pavouk je vidět hned („1. sk. A – 2. sk. B“).
-5. Zapisovat výsledky (*Správa › Zápasy › Upravit*), zbytek se doplní sám.
-
-Veřejná stránka: `/soutez/{id}` (jen zveřejněné soutěže).
+5. **Aktivovat turnaj**.
+6. Zapisovat výsledky (*Správa › Zápasy › Upravit*), zbytek se doplní sám.
 
 ## Vlastní formát
 

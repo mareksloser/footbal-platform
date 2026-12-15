@@ -21,6 +21,18 @@ class CompetitionEntityForm extends ContentEntityForm {
     return parent::form($form, $form_state);
   }
 
+  public function validateForm(array &$form, FormStateInterface $form_state) {
+    $entity = parent::validateForm($form, $form_state);
+    if ($entity->hasField('date_end')) {
+      $start = $entity->get('date_start')->value;
+      $end = $entity->get('date_end')->value;
+      if ($start && $end && $end < $start) {
+        $form_state->setErrorByName('date_end', $this->t('Konec turnaje je před jeho začátkem.'));
+      }
+    }
+    return $entity;
+  }
+
   public function save(array $form, FormStateInterface $form_state): int {
     $status = parent::save($form, $form_state);
     $this->messenger()->addStatus($this->t('Uloženo: %label.', ['%label' => $this->entity->label()]));

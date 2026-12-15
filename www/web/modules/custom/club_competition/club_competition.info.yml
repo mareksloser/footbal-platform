@@ -7,3 +7,4 @@ configure: entity.club_competition.collection
 dependencies:
   - drupal:node
   - drupal:options
+  - drupal:text

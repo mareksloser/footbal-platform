@@ -1,0 +1,56 @@
+{#
+/**
+ * @file
+ * Přehled turnaje na začátku detailu: stav, týmy, termín, pravidla,
+ * odkazy na tabulky a play-off, kontakt, konečné umístění.
+ */
+#}
+<aside class="cmp-box" aria-label="Přehled turnaje">
+  <div class="cmp-box__head">
+    <span class="cmp-state cmp-state--{{ state }}">{{ state_label }}</span>
+  </div>
+
+  <dl class="cmp-box__facts">
+    <div><dt>Týmů</dt><dd>{{ teams }}</dd></div>
+    {% if start %}<div><dt>Začátek</dt><dd>{{ start }}</dd></div>{% endif %}
+    {% if end %}<div><dt>Konec</dt><dd>{{ end }}</dd></div>{% endif %}
+    {% if rules %}<div><dt>Pravidla</dt><dd><a href="{{ rules }}">Zobrazit pravidla</a></dd></div>{% endif %}
+  </dl>
+
+  {% if links %}
+    <nav class="cmp-box__links" aria-label="Části turnaje">
+      <ul>
+        {% for link in links %}
+          <li>
+            <a href="{{ link.url }}">{{ link.label }}</a>
+            {% if link.children %}
+              <ul>
+                {% for child in link.children %}
+                  <li><a href="{{ child.url }}">{{ child.label }}</a></li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  {% endif %}
+
+  {% if placings %}
+    <div class="cmp-box__placings">
+      <h2 class="cmp-box__title">Konečné umístění</h2>
+      <ol>
+        {% for p in placings %}
+          <li class="{{ p.ours ? 'is-ours' }}" value="{{ p.rank }}">{{ p.label }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+  {% endif %}
+
+  {% if contact %}
+    <div class="cmp-box__contact">
+      <h2 class="cmp-box__title">Kontakt na pořadatele</h2>
+      <p>{{ contact|nl2br }}</p>
+    </div>
+  {% endif %}
+</aside>

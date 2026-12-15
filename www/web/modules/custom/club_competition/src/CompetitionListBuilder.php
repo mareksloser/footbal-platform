@@ -14,13 +14,13 @@ use Drupal\Core\Url;
 final class CompetitionListBuilder extends EntityListBuilder {
 
   public function buildHeader(): array {
-    return ['label' => $this->t('Název'), 'status' => $this->t('Zveřejněno')] + parent::buildHeader();
+    return ['label' => $this->t('Název'), 'status' => $this->t('Stav')] + parent::buildHeader();
   }
 
   public function buildRow(EntityInterface $entity): array {
     return [
       'label' => $entity->toLink(NULL, 'canonical'),
-      'status' => $entity->isPublished() ? $this->t('Ano') : $this->t('Ne'),
+      'status' => $entity->isPublished() ? $this->t('Aktivní') : $this->t('Koncept'),
     ] + parent::buildRow($entity);
   }
 
@@ -30,6 +30,11 @@ final class CompetitionListBuilder extends EntityListBuilder {
         'title' => $this->t('Správa'),
         'weight' => -10,
         'url' => Url::fromRoute('club_competition.manage', ['club_competition' => $entity->id()]),
+      ],
+      'toggle' => [
+        'title' => $entity->isPublished() ? $this->t('Vrátit do konceptu') : $this->t('Aktivovat'),
+        'weight' => -5,
+        'url' => Url::fromRoute('club_competition.toggle', ['club_competition' => $entity->id()]),
       ],
     ] + parent::getDefaultOperations($entity);
   }

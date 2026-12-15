@@ -23,3 +23,45 @@ club_competition.stage_generate:
     parameters:
       club_competition_stage:
         type: entity:club_competition_stage
+
+club_competition.toggle:
+  path: '/admin/content/competition/{club_competition}/toggle'
+  defaults:
+    _controller: '\Drupal\club_competition\Controller\PageController::toggle'
+  requirements:
+    _permission: 'administer club competitions'
+    _csrf_token: 'TRUE'
+  options:
+    parameters:
+      club_competition:
+        type: entity:club_competition
+
+# Fáze, nebo jedna skupina: /soutez/1/faze/3, /soutez/1/faze/3/a
+club_competition.stage:
+  path: '/soutez/{club_competition}/faze/{club_competition_stage}/{group}'
+  defaults:
+    _controller: '\Drupal\club_competition\Controller\PageController::stage'
+    _title_callback: '\Drupal\club_competition\Controller\PageController::stageTitle'
+    group: ''
+  requirements:
+    _entity_access: 'club_competition.view'
+    group: '[a-z]?'
+  options:
+    parameters:
+      club_competition:
+        type: entity:club_competition
+      club_competition_stage:
+        type: entity:club_competition_stage
+
+# Trvalý odkaz na zápas – přesměruje na jeho tabulku / pavouk a zvýrazní ho.
+club_competition.match:
+  path: '/soutez/zapas/{club_competition_match}'
+  defaults:
+    _controller: '\Drupal\club_competition\Controller\PageController::match'
+  requirements:
+    _access: 'TRUE'
+    club_competition_match: '\d+'
+  options:
+    parameters:
+      club_competition_match:
+        type: entity:club_competition_match
