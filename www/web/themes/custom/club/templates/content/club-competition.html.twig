@@ -1,0 +1,288 @@
+{#
+/**
+ * @file
+ * Turnaj z modulu club_competition – detail, jedna fáze, nebo jedna skupina.
+ *
+ * Stejná stavba jako node--tournament--full: záhlaví s dlaždicí data,
+ * navigace po částech turnaje, obsah + boční karty.
+ * Data: page z Builder::page() (popis proměnných v šabloně modulu),
+ * page.box.start/end doplněné o _club_date_parts() a page.box.range
+ * (club_preprocess_club_competition).
+ *
+ * Zápas má id="zapas-ID" – trvalý odkaz /soutez/zapas/ID na něj skočí
+ * a .club-cmatch:target ho žlutě zvýrazní.
+ */
+#}
+{% set box = page.box %}
+{% set state_class = {
+  draft: 'border border-dashed border-muted text-muted',
+  planned: 'bg-blue/10 text-blueink',
+  running: 'bg-win text-white',
+  finished: 'bg-ink text-bg',
+}[box.state] %}
+{% set winner = box.placings|first %}
+
+{% macro state_chip(box, cls) %}
+  <span class="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-bold {{ cls }}">
+    {% if box.state == 'running' %}<span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-white animate-pulse"></span>{% endif %}
+    {{ box.state_label }}
+  </span>
+{% endmacro %}
+
+{% macro match_id(m) %}
+  <a href="{{ m.url }}" class="text-[11px] text-muted tnum hover:text-ink hover:underline" title="Odkaz na zápas">#{{ m.id }}</a>
+{% endmacro %}
+
+<article class="club-competition">
+
+  {# --- Záhlaví --- #}
+  <header class="bg-surface border-b border-line relative overflow-hidden">
+    <div aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-red"></div>
+    <div aria-hidden="true" class="absolute inset-y-0 right-[12%] w-[14%] bg-card/70 border-x border-red/10 max-md:hidden"></div>
+    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-12">
+      <nav aria-label="Drobečková navigace" class="text-sm text-muted">
+        <ol class="flex flex-wrap items-center gap-2">
+          <li><a href="{{ path('<front>') }}" class="hover:text-ink">Úvod</a></li>
+          {% if page.archive %}<li class="flex items-center gap-2"><span aria-hidden="true">/</span><a href="{{ page.archive }}" class="hover:text-ink">Turnaje</a></li>{% endif %}
+          {% if page.current %}
+            <li class="flex items-center gap-2"><span aria-hidden="true">/</span><a href="{{ page.url }}" class="hover:text-ink">{{ competition.label() }}</a></li>
+            <li class="flex items-center gap-2"><span aria-hidden="true">/</span><span class="text-ink" aria-current="page">{{ page.current }}</span></li>
+          {% else %}
+            <li class="flex items-center gap-2"><span aria-hidden="true">/</span><span class="text-ink" aria-current="page">{{ competition.label() }}</span></li>
+          {% endif %}
+        </ol>
+      </nav>
+
+      <div class="mt-6 flex flex-wrap items-end justify-between gap-6">
+        <div class="flex items-start gap-5 sm:gap-7 min-w-0">
+          {% if box.start %}
+            <div class="shrink-0 w-20 sm:w-24 bg-card border border-line rounded-xl overflow-hidden text-center">
+              <div class="bg-red text-white text-xs font-semibold py-1">{{ box.start.month_short }}</div>
+              <div class="py-2">
+                <div class="cond text-4xl sm:text-5xl font-bold leading-none tnum">{{ box.start.day }}</div>
+                <div class="text-xs text-muted mt-1">{{ box.start.weekday }}</div>
+              </div>
+            </div>
+          {% endif %}
+          <div class="min-w-0">
+            <p class="flex flex-wrap items-center gap-2 text-sm text-muted font-semibold">
+              {{ page.current ? competition.label() : 'Turnaj' }}
+              {{ _self.state_chip(box, state_class) }}
+            </p>
+            <h1 class="mt-1 cond text-4xl sm:text-6xl font-bold leading-[.95] text-balance">{{ page.current ?: competition.label() }}</h1>
+            <p class="mt-3 text-lg text-muted">
+              {{ box.range }}{% if box.range %} · {% endif %}{{ box.teams }} {{ box.teams == 1 ? 'tým' : (box.teams < 5 ? 'týmy' : 'týmů') }}
+            </p>
+          </div>
+        </div>
+
+        {% if box.image and page.detail %}
+          <figure class="w-full lg:w-[26rem] aspect-[16/10] rounded-xl overflow-hidden border border-line bg-card shrink-0">
+            <img src="{{ box.image.url }}" alt="{{ box.image.alt }}" class="h-full w-full object-cover">
+          </figure>
+        {% elseif winner %}
+          <div class="bg-card border border-line rounded-xl px-6 py-4 text-center">
+            <p class="text-xs text-muted">Vítěz</p>
+            <p class="cond text-3xl font-bold text-redink leading-tight">{{ winner.label }}</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {# --- Části turnaje --- #}
+  {% if page.nav|length > 1 %}
+    <nav aria-label="Části turnaje" class="border-b border-line bg-bg">
+      <ul class="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        {% for link in page.nav %}
+          <li class="shrink-0">
+            <a href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}
+               class="inline-flex items-center h-8 px-3.5 rounded-full text-sm font-semibold whitespace-nowrap
+                 {{ link.active ? 'bg-ink text-bg' : (link.group ? 'text-muted hover:text-ink hover:bg-surface' : 'border border-line hover:bg-surface') }}">
+              {{ link.label }}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  {% endif %}
+
+  {# --- Obsah --- #}
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 py-12 grid lg:grid-cols-[1fr_22rem] gap-12">
+    <div class="min-w-0 space-y-14">
+
+      {% if page.detail and content.description|render|striptags|trim %}
+        <section>
+          <h2 class="cond text-3xl font-bold mb-5">O turnaji</h2>
+          <div class="club-prose max-w-3xl">{{ content.description }}</div>
+        </section>
+      {% endif %}
+
+      {% for stage in page.stages %}
+        <section>
+          {% if stage.label %}
+            <h2 class="cond text-3xl font-bold mb-5">
+              <a href="{{ stage.url }}" class="hover:text-redink">{{ stage.label }}</a>
+            </h2>
+          {% endif %}
+
+          {% if stage.layout == 'bracket' %}
+            {# Pavouk – kola vedle sebe, na mobilu se posouvá do strany. #}
+            <div class="flex gap-4 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+              {% for round in stage.rounds %}
+                <div class="w-60 shrink-0 flex flex-col">
+                  <h3 class="text-xs font-bold uppercase tracking-wide text-muted mb-3">{{ round.name }}</h3>
+                  <ul class="flex-1 flex flex-col justify-around gap-3">
+                    {% for m in round.matches %}
+                      <li id="{{ m.anchor }}" class="club-cmatch bg-card border border-line rounded-xl px-4 py-3 scroll-mt-40 {{ m.bye ? 'opacity-60' }}">
+                        <p class="flex items-center justify-between gap-2 text-[11px] text-muted">
+                          <span>{{ _self.match_id(m) }}{% if m.name and m.name != round.name %} · {{ m.name }}{% endif %}</span>
+                          {% if m.start %}<span class="tnum">{{ m.start }}</span>{% endif %}
+                        </p>
+                        <div class="mt-1.5 flex items-center gap-3">
+                          <div class="flex-1 min-w-0 text-sm leading-6">
+                            <p class="truncate {{ m.home_won ? 'font-bold' : (m.away_won ? 'text-muted') }}">{{ m.home }}</p>
+                            <p class="truncate {{ m.away_won ? 'font-bold' : (m.home_won ? 'text-muted') }}">{{ m.away }}</p>
+                          </div>
+                          <div class="text-right shrink-0">
+                            {% if m.bye %}
+                              <span class="text-xs text-muted">volný los</span>
+                            {% elseif m.score %}
+                              {% set parts = m.score|split(' ', 2) %}
+                              <p class="cond text-2xl font-bold tnum leading-none">{{ parts[0] }}</p>
+                              {% if parts[1] is defined %}<p class="text-[11px] text-muted mt-0.5">{{ parts[1] }}</p>{% endif %}
+                            {% else %}
+                              <span class="cond text-2xl font-bold text-muted">–</span>
+                            {% endif %}
+                          </div>
+                        </div>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+              {% endfor %}
+            </div>
+
+          {% else %}
+            <div class="space-y-12">
+              {% for group in stage.groups %}
+                <div>
+                  {% if group.name %}
+                    <div class="flex flex-wrap items-baseline justify-between gap-3 mb-4">
+                      <h3 class="cond text-2xl font-bold">{{ group.name }}</h3>
+                      {% if group.url %}
+                        <a href="{{ group.url }}" class="text-sm font-semibold text-redink hover:underline">Jen tato skupina →</a>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+
+                  <div class="club-standings">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col"><span class="sr-only">Pořadí</span>#</th>
+                          <th scope="col">Tým</th>
+                          <th scope="col" title="Zápasy">Z</th>
+                          <th scope="col" title="Výhry">V</th>
+                          <th scope="col" title="Remízy">R</th>
+                          <th scope="col" title="Prohry">P</th>
+                          <th scope="col">Skóre</th>
+                          <th scope="col" title="Body">B</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for row in group.rows %}
+                          <tr class="{{ row.ours ? 'is-us' }}">
+                            <td class="{{ row.advances ? 'shadow-[inset_3px_0_0_var(--color-win)]' }}">{{ row.rank }}.</td>
+                            <td class="font-semibold">{{ row.label }}</td>
+                            <td>{{ row.played }}</td>
+                            <td>{{ row.won }}</td>
+                            <td>{{ row.drawn }}</td>
+                            <td>{{ row.lost }}</td>
+                            <td>{{ row.gf }}:{{ row.ga }}</td>
+                            <td>{{ row.points }}</td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                  {% if group.rows|filter(r => r.advances)|length %}
+                    <p class="mt-2 flex items-center gap-2 text-xs text-muted">
+                      <span aria-hidden="true" class="h-3 w-[3px] rounded bg-win"></span> postupuje do další fáze
+                    </p>
+                  {% endif %}
+
+                  {# Na přehledu turnaje jsou zápasy sbalené, na stránce skupiny / fáze rozbalené. #}
+                  <details class="group/m mt-5"{{ not page.detail ? ' open' }}>
+                    <summary class="inline-flex items-center gap-2 cursor-pointer select-none text-sm font-semibold hover:text-redink list-none [&::-webkit-details-marker]:hidden">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" class="transition-transform group-open/m:rotate-90"><path d="M9 6l6 6-6 6"/></svg>
+                      Zápasy <span class="text-muted font-normal tnum">({{ group.played }}/{{ group.matches|length }} odehráno)</span>
+                    </summary>
+                    <ul class="mt-4 bg-card border border-line rounded-xl divide-y divide-line overflow-hidden">
+                      {% for round, matches in group.rounds %}
+                        <li class="px-4 py-1.5 bg-surface text-[11px] font-bold uppercase tracking-wide text-muted">{{ round }}. kolo</li>
+                        {% for m in matches %}
+                          <li id="{{ m.anchor }}" class="club-cmatch grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2.5 scroll-mt-40">
+                            <span class="truncate text-right {{ m.home_won ? 'font-bold' }}">{{ m.home }}</span>
+                            <span class="text-center min-w-16">
+                              <span class="block cond text-2xl font-bold tnum leading-none {{ not m.score ? 'text-muted' }}">{{ m.score ?: '–' }}</span>
+                              <span class="block mt-0.5 leading-none">{{ _self.match_id(m) }}{% if m.start %}<span class="text-[11px] text-muted tnum"> · {{ m.start }}</span>{% endif %}</span>
+                            </span>
+                            <span class="truncate {{ m.away_won ? 'font-bold' }}">{{ m.away }}</span>
+                          </li>
+                        {% endfor %}
+                      {% endfor %}
+                    </ul>
+                  </details>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </section>
+      {% else %}
+        <p class="text-muted">Rozpis zápasů doplníme brzy.</p>
+      {% endfor %}
+    </div>
+
+    {# --- Boční karty --- #}
+    {# Na mobilu je přehled na detailu nahoře, na stránce skupiny / fáze až pod tabulkami. #}
+    <aside class="space-y-6 lg:sticky lg:top-44 self-start {{ page.detail ? 'max-lg:order-first' }}">
+      <div class="club-card">
+        <h2 class="cond text-2xl font-bold mb-3">Přehled</h2>
+        <dl class="text-sm divide-y divide-line">
+          <div class="py-2.5 flex items-center justify-between gap-4"><dt class="text-muted">Stav</dt><dd>{{ _self.state_chip(box, state_class) }}</dd></div>
+          <div class="py-2.5 flex justify-between gap-4"><dt class="text-muted">Týmů</dt><dd class="text-right font-semibold tnum">{{ box.teams }}</dd></div>
+          {% if box.start %}<div class="py-2.5 flex justify-between gap-4"><dt class="text-muted">Začátek</dt><dd class="text-right font-semibold tnum"><time datetime="{{ box.start.iso }}">{{ box.start.full }}</time></dd></div>{% endif %}
+          {% if box.end %}<div class="py-2.5 flex justify-between gap-4"><dt class="text-muted">Konec</dt><dd class="text-right font-semibold tnum"><time datetime="{{ box.end.iso }}">{{ box.end.full }}</time></dd></div>{% endif %}
+        </dl>
+        {% if box.rules %}
+          <a href="{{ box.rules }}" target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-redink hover:underline">
+            Pravidla turnaje
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+          </a>
+        {% endif %}
+      </div>
+
+      {% if box.placings %}
+        <div class="club-card">
+          <h2 class="cond text-2xl font-bold mb-3">Konečné umístění</h2>
+          <ol class="space-y-2">
+            {% for p in box.placings %}
+              <li class="flex items-center gap-3 {{ p.ours ? 'text-redink' }}">
+                <span class="h-7 w-7 shrink-0 grid place-items-center rounded-full text-xs font-bold tnum {{ p.rank == 1 ? 'bg-red text-white' : 'bg-surface border border-line' }}">{{ p.rank }}.</span>
+                <span class="{{ p.rank == 1 ? 'font-bold' : 'font-semibold' }}">{{ p.label }}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+      {% endif %}
+
+      {% if box.contact %}
+        <div class="club-card">
+          <h2 class="cond text-2xl font-bold mb-2">Kontakt na pořadatele</h2>
+          <p class="text-sm leading-relaxed">{{ box.contact|nl2br }}</p>
+        </div>
+      {% endif %}
+    </aside>
+  </div>
+</article>

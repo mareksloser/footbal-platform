@@ -225,6 +225,17 @@
   .club-standings tr.is-us td { background: rgb(var(--club-red) / .06); font-weight: 600; }
   .club-standings p { margin: 0; }
 
+  /* Turnaje z modulu club_competition (club-competition.html.twig). */
+  .club-competition .club-standings thead th:not(:nth-child(2)) { text-align: center; }
+  .club-competition .club-standings td:nth-child(2) { width: 100%; }
+  @media (width < 40rem) { .club-competition .club-standings :is(th, td) { padding: .55rem .45rem; } }
+  /* Zápas otevřený trvalým odkazem (#zapas-ID) – žluté zvýraznění, které vybledne. */
+  .club-cmatch:target { animation: club-flash 3s ease-out; box-shadow: inset 0 0 0 2px #facc15; }
+  @keyframes club-flash { from { background-color: color-mix(in srgb, #facc15 45%, var(--color-card)); } }
+  @media (prefers-reduced-motion: reduce) {
+    .club-cmatch:target { animation: none; background-color: color-mix(in srgb, #facc15 25%, var(--color-card)); }
+  }
+
   /* Bloky v patičce. */
   /* Region „Patička – sloupce“: obal regionu je průhledný, každý blok = sloupec mřížky. */
   .club-footer > div { display: contents; }

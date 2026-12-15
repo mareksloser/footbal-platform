@@ -12,7 +12,8 @@ drush en club_competition && drush cr
 *Obsah › Soutěže* (`/admin/content/competition`). Oprávnění
 **Spravovat soutěže a turnaje**.
 
-Po aktualizaci kódu: `drush updb` (přidá popis, termín, pravidla a kontakt).
+Po aktualizaci kódu: `drush updb` (pole turnaje, titulní obrázek, styly obrázků,
+view mode „Upoutávka“ a archiv `/turnaje`).
 
 ## Koncept a aktivní turnaj
 
@@ -33,10 +34,19 @@ Návštěvníci vidí stav podle termínu a výsledků:
 
 | URL | Co ukazuje |
 |---|---|
-| `/soutez/1` | detail: přehledový box, popis, všechny tabulky a pavouk |
-| `/soutez/1/faze/3` | jedna fáze (všechny skupiny / pavouk) |
-| `/soutez/1/faze/3/a` | jen skupina A |
-| `/soutez/zapas/45` | trvalý odkaz na zápas #45 – přesměruje na jeho skupinu / pavouk a zápas žlutě zvýrazní |
+| `/turnaje` | archiv turnajů (view `club_competitions`, jen aktivní, nejnovější nahoře) |
+| `/turnaje/24-jarni-turnaj` | detail: záhlaví s titulním obrázkem, popis, tabulky, pavouk, boční karty |
+| `/turnaje/24-jarni-turnaj/zakladni-skupiny` | jedna fáze (všechny skupiny / pavouk) |
+| `/turnaje/24-jarni-turnaj/zakladni-skupiny/a` | jen skupina A |
+| `/turnaje/zapas/45` | trvalý odkaz na zápas #45 – přesměruje na jeho skupinu / pavouk a zápas žlutě zvýrazní |
+
+Adresy se skládají z čísla a názvu turnaje a názvů fází (`PathProcessor`).
+Turnaj se pozná podle čísla, takže po přejmenování fungují i staré odkazy
+(`/turnaje/24` i `/turnaje/24-cokoli`). Dvě fáze se stejným názvem dostanou
+v adrese ještě číslo fáze.
+
+Titulní obrázek (styly `club_competition_cover` 1600 × 1000 a `club_competition_card`
+800 × 500, WebP) je v záhlaví detailu a na kartě v archivu.
 
 Přehledový box: stav, počet týmů, začátek a konec, odkaz na pravidla, odkazy
 na fáze a skupiny, konečné umístění (po finále a zápasu o 3. místo, nebo po
@@ -78,6 +88,17 @@ Bodování (3/1/0) a pořadí kritérií při rovnosti bodů
 4. U obou fází **Vygenerovat zápasy**. Pavouk je vidět hned („1. sk. A – 2. sk. B“).
 5. **Aktivovat turnaj**.
 6. Zapisovat výsledky (*Správa › Zápasy › Upravit*), zbytek se doplní sám.
+
+## Vzhled
+
+Stránku turnaje (detail, fáze, skupina) kreslí šablona `club-competition.html.twig`.
+Modul má jednoduchou výchozí; téma si ji přepíše stejně pojmenovanou šablonou
+a dostane všechna data v proměnné `page` (popis v hlavičce šablony modulu).
+Téma Club to dělá v `templates/content/club-competition.html.twig` a vlastní
+CSS modulu vypíná (`libraries-override` v `club.info.yml`).
+
+Zápas musí mít `id="zapas-ID"`, jinak trvalý odkaz na zápas nenajde řádek
+ke zvýraznění.
 
 ## Vlastní formát
 

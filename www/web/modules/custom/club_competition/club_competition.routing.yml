@@ -36,15 +36,18 @@ club_competition.toggle:
       club_competition:
         type: entity:club_competition
 
-# Fáze, nebo jedna skupina: /soutez/1/faze/3, /soutez/1/faze/3/a
+# Fáze, nebo jedna skupina: /turnaje/1/3, /turnaje/1/3/a – navenek
+# /turnaje/1-nazev/zakladni-skupiny/a (PathProcessor).
 club_competition.stage:
-  path: '/soutez/{club_competition}/faze/{club_competition_stage}/{group}'
+  path: '/turnaje/{club_competition}/{club_competition_stage}/{group}'
   defaults:
     _controller: '\Drupal\club_competition\Controller\PageController::stage'
     _title_callback: '\Drupal\club_competition\Controller\PageController::stageTitle'
     group: ''
   requirements:
     _entity_access: 'club_competition.view'
+    club_competition: '\d+'
+    club_competition_stage: '\d+'
     group: '[a-z]?'
   options:
     parameters:
@@ -55,7 +58,7 @@ club_competition.stage:
 
 # Trvalý odkaz na zápas – přesměruje na jeho tabulku / pavouk a zvýrazní ho.
 club_competition.match:
-  path: '/soutez/zapas/{club_competition_match}'
+  path: '/turnaje/zapas/{club_competition_match}'
   defaults:
     _controller: '\Drupal\club_competition\Controller\PageController::match'
   requirements:

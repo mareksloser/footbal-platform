@@ -1,0 +1,107 @@
+langcode: cs
+status: true
+dependencies:
+  enforced:
+    module:
+      - club_competition
+  module:
+    - club_competition
+id: club_competitions
+label: Turnaje
+module: views
+description: 'Archiv turnajů (club_competition) – /turnaje.'
+tag: ''
+base_table: club_competition
+base_field: id
+display:
+  default:
+    id: default
+    display_title: Default
+    display_plugin: default
+    position: 0
+    display_options:
+      title: Turnaje
+      fields: {  }
+      pager:
+        type: full
+        options:
+          offset: 0
+          items_per_page: 12
+      access:
+        type: perm
+        options:
+          perm: 'access content'
+      cache:
+        type: tag
+        options: {  }
+      empty:
+        area_text_custom:
+          id: area_text_custom
+          table: views
+          field: area_text_custom
+          plugin_id: text_custom
+          empty: true
+          content: 'Zatím tu nejsou žádné turnaje.'
+      sorts:
+        date_start:
+          id: date_start
+          table: club_competition
+          field: date_start
+          entity_type: club_competition
+          entity_field: date_start
+          plugin_id: date
+          order: DESC
+          granularity: second
+        id:
+          id: id
+          table: club_competition
+          field: id
+          entity_type: club_competition
+          entity_field: id
+          plugin_id: standard
+          order: DESC
+      filters:
+        status:
+          id: status
+          table: club_competition
+          field: status
+          entity_type: club_competition
+          entity_field: status
+          plugin_id: boolean
+          value: '1'
+          group: 1
+          expose:
+            operator: ''
+      style:
+        type: default
+        options: {  }
+      row:
+        type: 'entity:club_competition'
+        options:
+          view_mode: teaser
+      query:
+        type: views_query
+        options: {  }
+      css_class: club-grid
+      use_more: false
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url.query_args
+      tags: {  }
+  page_1:
+    id: page_1
+    display_title: Stránka
+    display_plugin: page
+    position: 1
+    display_options:
+      display_extenders: {  }
+      path: turnaje
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url.query_args
+      tags: {  }
+

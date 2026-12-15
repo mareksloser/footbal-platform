@@ -193,7 +193,9 @@ function club_preprocess_page(array &$variables): void {
   $variables['is_team_page'] = $node instanceof NodeInterface && $node->bundle() === 'team' && $canonical;
   // Detail zápasu má vlastní záhlaví se skóre (node--match--full).
   $variables['hide_page_header'] = $variables['is_team_page']
-    || ($node instanceof NodeInterface && in_array($node->bundle(), ['match', 'player', 'event', 'tournament', 'project'], TRUE) && $canonical);
+    || ($node instanceof NodeInterface && in_array($node->bundle(), ['match', 'player', 'event', 'tournament', 'project'], TRUE) && $canonical)
+    // Soutěže (club_competition) mají vlastní záhlaví v club-competition.html.twig.
+    || in_array(\Drupal::routeMatch()->getRouteName(), ['entity.club_competition.canonical', 'club_competition.stage'], TRUE);
 
   $cache = CacheableMetadata::createFromRenderArray($variables)
     ->addCacheTags(['config:system.site', 'config:club.settings']);
@@ -2244,3 +2246,27 @@ function club_preprocess_field(array &$variables): void {
     ];
   }
 }
+
+/**
+ * Implements hook_preprocess_HOOK() for club-competition (modul club_competition).
+ *
+ * Doplní datum do podoby, jakou používají ostatní detaily (dlaždice, rozsah).
+ */
+function club_preprocess_club_competition(array &$variables): void {
+  $box = &$variables['page']['box'];
+  foreach (['start', 'end'] as $key) {
+    if (!empty($box[$key]['timestamp'])) {
+      $box[$key] += _club_date_parts((int) $box[$key]['timestamp']);
+    }
+  }
+  $start = $box['start'] ?? NULL;
+  $end = $box['end'] ?? NULL;
+  $box['range'] = match (TRUE) {
+    !$start => NULL,
+    !$end => trim(ucfirst($start['long']) . ($start['time'] ? ', ' . $start['time'] : '')),
+    // Jednodenní turnaj: „Sobota 16. května, 9:00–16:00“.
+    date('Y-m-d', $start['timestamp']) === date('Y-m-d', $end['timestamp']) => ucfirst($start['long']) . ($start['time'] ? ', ' . $start['time'] . '–' . $end['time'] : ''),
+    default => $start['day_month'] . ' – ' . $end['day_month'] . ' ' . date('Y', $end['timestamp']),
+  };
+}
+

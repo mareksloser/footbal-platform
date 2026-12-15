@@ -14,3 +14,10 @@ services:
   club_competition.builder:
     class: Drupal\club_competition\Builder
     arguments: ['@entity_type.manager', '@plugin.manager.club_competition_format', '@club_competition.resolver']
+
+  club_competition.path_processor:
+    class: Drupal\club_competition\PathProcessor
+    arguments: ['@entity_type.manager']
+    tags:
+      - { name: path_processor_inbound, priority: 200 }
+      - { name: path_processor_outbound, priority: 200 }

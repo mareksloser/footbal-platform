@@ -1,0 +1,38 @@
+{#
+/**
+ * @file
+ * Stránka turnaje – detail, jedna fáze, nebo jedna skupina.
+ *
+ * Výchozí, jednoduchý vzhled. Téma si šablonu může přepsat (stejný název)
+ * a postavit ji ze svých komponent – všechna data jsou v „page“:
+ * - page.box: state, state_label, teams, start/end {full, timestamp}, rules, contact, placings [{rank, label, ours}],
+ *   image / image_card {url, alt} – titulní obrázek (styl club_competition_cover / _card)
+ * - page.nav: [{label, url, active, group}] – Přehled, fáze, skupiny
+ * - page.stages: [{label, url, layout: groups|bracket,
+ *     groups: [{name, url, rows, matches, rounds, played}], rounds: [{name, matches}]}]
+ *   řádek tabulky: rank, label, ours, advances, played, won, drawn, lost, gf, ga, gd, points
+ *   zápas: id, anchor (zapas-ID), url, name, home, away, home_won, away_won, score, start, bye
+ * - page.current: název podstránky, na detailu prázdné
+ * - page.detail: TRUE na detailu (zobrazit popis)
+ * - page.url: detail turnaje, page.archive: archiv /turnaje
+ * - content: pole entity (content.description)
+ *
+ * Zápas musí mít id="{{ m.anchor }}", aby fungoval trvalý odkaz se zvýrazněním.
+ */
+#}
+<div class="cmp-page">
+  <nav class="cmp-box__links" aria-label="Části turnaje">
+    <ul>
+      {% for link in page.nav %}
+        <li><a href="{{ link.url }}"{% if link.active %} aria-current="page" class="is-active"{% endif %}>{{ link.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  {% if page.detail %}
+    {% include '@club_competition/club-competition-box.html.twig' with page.box only %}
+    {{ content }}
+  {% endif %}
+
+  {% include '@club_competition/club-competition-standings.html.twig' with {stages: page.stages} only %}
+</div>

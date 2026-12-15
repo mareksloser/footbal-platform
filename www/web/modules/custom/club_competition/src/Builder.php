@@ -10,6 +10,8 @@ use Drupal\club_competition\Entity\Stage;
 use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Url;
+use Drupal\image\Entity\ImageStyle;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 /**
  * Data pro výpis soutěže na webu: info box, tabulky skupin, pavouk.
@@ -59,9 +61,82 @@ final class Builder {
   ) {}
 
   /**
+   * Render array stránky turnaje – detail, jedna fáze, nebo jedna skupina.
+   *
+   * Šablonu club-competition.html.twig si může téma přepsat; dostane
+   * proměnnou „page“ (viz page()) a „content“ (popis z entity).
+   */
+  public function render(Competition $competition, ?Stage $stage = NULL, ?string $group = NULL): array {
+    return [
+      '#theme' => 'club_competition',
+      '#club_competition' => $competition,
+      '#club_page' => $this->page($competition, $stage, $group),
+      '#attached' => ['library' => ['club_competition/competition']],
+      '#cache' => $this->cache($competition),
+    ];
+  }
+
+  /**
+   * Data stránky turnaje pro šablonu.
+   *
+   * @return array
+   *   - box: stav, týmy, termín, pravidla, kontakt, umístění, obrázek (viz box())
+   *   - nav: [{label, url, active, group}] – přehled, fáze, skupiny
+   *   - stages: tabulky a pavouky (viz stages())
+   *   - current: název podstránky („Play-off“, „Skupina A“), na detailu NULL
+   *   - detail: je to detail turnaje (zobrazit popis)
+   *   - url: odkaz na detail turnaje
+ *   - archive: odkaz na archiv /turnaje (NULL bez view)
+   */
+  public function page(Competition $competition, ?Stage $stage = NULL, ?string $group = NULL): array {
+    $this->load($competition);
+    $nav = [['label' => 'Přehled', 'url' => $competition->toUrl()->toString(), 'active' => !$stage, 'group' => FALSE]];
+    foreach ($this->stages as $id => $item) {
+      $nav[] = [
+        'label' => $item->label(),
+        'url' => $this->stageUrl($competition, $item)->toString(),
+        'active' => $stage && $stage->id() == $id && $group === NULL,
+        'group' => FALSE,
+      ];
+      $groups = $this->layout($item) === 'groups' ? array_keys($this->groups($this->byStage[$id] ?? [])) : [];
+      if (count($groups) > 1) {
+        foreach ($groups as $name) {
+          $nav[] = [
+            'label' => 'Skupina ' . $name,
+            'url' => $this->stageUrl($competition, $item, $name)->toString(),
+            'active' => $stage && $stage->id() == $id && $group === $name,
+            'group' => TRUE,
+          ];
+        }
+      }
+    }
+    return [
+      'box' => $this->box($competition),
+      'nav' => $nav,
+      'stages' => $this->stages($competition, $stage, $group),
+      'current' => $stage ? ($group === NULL ? $stage->label() : 'Skupina ' . $group) : NULL,
+      'detail' => !$stage,
+      'url' => $competition->toUrl()->toString(),
+      'archive' => $this->archiveUrl(),
+    ];
+  }
+
+  /**
+   * Archiv /turnaje – view club_competitions, pokud existuje.
+   */
+  private function archiveUrl(): ?string {
+    try {
+      return Url::fromRoute('view.club_competitions.page_1')->toString();
+    }
+    catch (RouteNotFoundException) {
+      return NULL;
+    }
+  }
+
+  /**
    * Tabulky a pavouky – celá soutěž, jedna fáze, nebo jedna skupina.
    */
-  public function build(Competition $competition, ?Stage $only = NULL, ?string $group = NULL): array {
+  public function stages(Competition $competition, ?Stage $only = NULL, ?string $group = NULL): array {
     $this->load($competition);
     $out = [];
     foreach ($this->stages as $id => $stage) {
@@ -72,7 +147,7 @@ final class Builder {
       $item = [
         // Na stránce jedné fáze je její název už v titulku stránky.
         'label' => $only ? NULL : $stage->label(),
-        'url' => $only ? NULL : $this->stageUrl($competition, $stage),
+        'url' => $only ? NULL : $this->stageUrl($competition, $stage)->toString(),
         'layout' => $this->layout($stage),
       ];
       if ($item['layout'] === 'bracket') {
@@ -101,67 +176,97 @@ final class Builder {
             ];
           }
           usort($group_matches, fn($a, $b) => (int) $a->get('round')->value <=> (int) $b->get('round')->value);
+          $rounds = [];
+          foreach ($group_matches as $match) {
+            $rounds[(int) $match->get('round')->value][] = $this->match($match);
+          }
           $item['groups'][] = [
             'name' => count($groups) > 1 ? 'Skupina ' . $name : '',
             // Samostatná stránka skupiny – na ní samotné už odkaz nedává smysl.
-            'url' => $group === NULL && count($groups) > 1 ? $this->stageUrl($competition, $stage, $name) : NULL,
+            'url' => $group === NULL && count($groups) > 1 ? $this->stageUrl($competition, $stage, $name)->toString() : NULL,
             'rows' => $rows,
-            'matches' => array_map($this->match(...), $group_matches),
+            'matches' => array_merge(...array_values($rounds ?: [[]])),
+            // Zápasy po kolech: [kolo => zápasy].
+            'rounds' => $rounds,
+            'played' => count(array_filter($group_matches, fn($m) => $m->get('status')->value === CompetitionMatch::STATUS_PLAYED)),
           ];
         }
       }
       $out[] = $item;
     }
+    return $out;
+  }
 
+  /**
+   * Přehled turnaje: stav, počet týmů, termín, pravidla, kontakt, umístění.
+   */
+  public function box(Competition $competition): array {
+    $this->load($competition);
+    $formatter = \Drupal::service('date.formatter');
+    $date = function (string $field) use ($competition, $formatter): ?array {
+      $value = (int) $competition->get($field)->value;
+      // Téma si z timestampu udělá vlastní podobu (dlaždice s datem …).
+      return $value ? [
+        'full' => $formatter->format($value, 'custom', 'j. n. Y H:i'),
+        'timestamp' => $value,
+      ] : NULL;
+    };
+    $state = $this->state($competition);
     return [
-      '#theme' => 'club_competition_standings',
-      '#stages' => $out,
-      '#attached' => ['library' => ['club_competition/competition']],
-      '#cache' => ['tags' => $this->cacheTags($competition)],
+      'state' => $state,
+      'state_label' => self::STATES[$state],
+      'teams' => count($this->labels),
+      'start' => $date('date_start'),
+      'end' => $date('date_end'),
+      'rules' => ($rules = $competition->get('rules')->value) ? UrlHelper::stripDangerousProtocols($rules) : NULL,
+      'contact' => $competition->get('contact')->value,
+      'placings' => $this->placings(),
+      'image' => $this->image($competition, 'club_competition_cover'),
+      'image_card' => $this->image($competition, 'club_competition_card'),
     ];
   }
 
   /**
-   * Přehledový box na začátku detailu turnaje.
+   * Data karty turnaje (view mode „teaser“ – archiv /turnaje).
    */
-  public function box(Competition $competition): array {
-    $this->load($competition);
-    $date = fn(string $field) => ($value = $competition->get($field)->value)
-      ? \Drupal::service('date.formatter')->format((int) $value, 'custom', 'j. n. Y H:i')
-      : NULL;
-
-    $links = [];
-    foreach ($this->stages as $id => $stage) {
-      $link = ['label' => $stage->label(), 'url' => $this->stageUrl($competition, $stage), 'children' => []];
-      $groups = $this->layout($stage) === 'groups' ? array_keys($this->groups($this->byStage[$id] ?? [])) : [];
-      if (count($groups) > 1) {
-        foreach ($groups as $name) {
-          $link['children'][] = ['label' => 'Skupina ' . $name, 'url' => $this->stageUrl($competition, $stage, $name)];
-        }
-      }
-      $links[] = $link;
-    }
-
-    $state = $this->state($competition);
+  public function teaser(Competition $competition): array {
     return [
-      '#theme' => 'club_competition_box',
-      '#state' => $state,
-      '#state_label' => self::STATES[$state],
-      '#teams' => count($this->labels),
-      '#start' => $date('date_start'),
-      '#end' => $date('date_end'),
-      '#rules' => ($rules = $competition->get('rules')->value) ? UrlHelper::stripDangerousProtocols($rules) : NULL,
-      '#contact' => $competition->get('contact')->value,
-      '#links' => $links,
-      '#placings' => $this->placings(),
-      '#attached' => ['library' => ['club_competition/competition']],
-      '#cache' => [
-        'tags' => $this->cacheTags($competition),
-        // Plánovaný → probíhá podle data začátku.
-        'max-age' => $state === 'planned' && $competition->get('date_start')->value
-          ? max(0, (int) $competition->get('date_start')->value - \Drupal::time()->getRequestTime())
-          : -1,
-      ],
+      'box' => $this->box($competition),
+      'url' => $competition->toUrl()->toString(),
+      'teaser' => TRUE,
+    ];
+  }
+
+  /**
+   * Titulní obrázek v daném stylu: {url, alt}, nebo NULL.
+   */
+  private function image(Competition $competition, string $style): ?array {
+    $item = $competition->get('image')->first();
+    $file = $item?->entity;
+    if (!$file) {
+      return NULL;
+    }
+    $uri = $file->getFileUri();
+    $image_style = ImageStyle::load($style);
+    return [
+      'url' => $image_style ? $image_style->buildUrl($uri) : \Drupal::service('file_url_generator')->generateString($uri),
+      'alt' => (string) $item->alt,
+    ];
+  }
+
+  /**
+   * Cache stránky: změny soutěže a zápasů, přechod stavu podle termínu.
+   */
+  public function cache(Competition $competition): array {
+    $now = \Drupal::time()->getRequestTime();
+    $next = match ($this->state($competition)) {
+      'planned' => (int) $competition->get('date_start')->value,
+      'running' => (int) $competition->get('date_end')->value,
+      default => 0,
+    };
+    return [
+      'tags' => $this->cacheTags($competition),
+      'max-age' => $next > $now ? $next - $now : -1,
     ];
   }
 

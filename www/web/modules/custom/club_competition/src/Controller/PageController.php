@@ -8,7 +8,6 @@ use Drupal\club_competition\Entity\Competition;
 use Drupal\club_competition\Entity\CompetitionMatch;
 use Drupal\club_competition\Entity\Stage;
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\Core\Link;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -20,14 +19,7 @@ final class PageController extends ControllerBase {
 
   public function stage(Competition $club_competition, Stage $club_competition_stage, string $group = ''): array {
     $group = $this->checkStage($club_competition, $club_competition_stage, $group);
-    return [
-      'back' => [
-        '#markup' => Link::fromTextAndUrl('← ' . $club_competition->label(), $club_competition->toUrl())->toString(),
-        '#prefix' => '<p class="cmp-back">',
-        '#suffix' => '</p>',
-      ],
-      'standings' => \Drupal::service('club_competition.builder')->build($club_competition, $club_competition_stage, $group),
-    ];
+    return \Drupal::service('club_competition.builder')->render($club_competition, $club_competition_stage, $group);
   }
 
   public function stageTitle(Competition $club_competition, Stage $club_competition_stage, string $group = ''): string {

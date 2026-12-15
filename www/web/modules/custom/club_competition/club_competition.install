@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Config\FileStorage;
+
 /**
  * Detail turnaje: popis, začátek a konec, pravidla, kontakt.
  */
@@ -21,4 +23,36 @@ function club_competition_update_10001(): string {
     }
   }
   return (string) t('Soutěže mají popis, termín, pravidla a kontakt.');
+}
+
+/**
+ * Titulní obrázek, archiv /turnaje (view), karta turnaje.
+ */
+function club_competition_update_10002(): string {
+  if (!\Drupal::moduleHandler()->moduleExists('image')) {
+    \Drupal::service('module_installer')->install(['image']);
+  }
+  $field_manager = \Drupal::service('entity_field.manager');
+  $field_manager->clearCachedFieldDefinitions();
+  $update_manager = \Drupal::entityDefinitionUpdateManager();
+  if (!$update_manager->getFieldStorageDefinition('image', 'club_competition')) {
+    $definition = $field_manager->getFieldStorageDefinitions('club_competition')['image'];
+    $update_manager->installFieldStorageDefinition('image', 'club_competition', 'club_competition', $definition);
+  }
+  $path = \Drupal::service('extension.list.module')->getPath('club_competition') . '/config/';
+  $configs = [
+    'install' => ['image.style.club_competition_cover', 'image.style.club_competition_card', 'core.entity_view_mode.club_competition.teaser'],
+    'optional' => \Drupal::moduleHandler()->moduleExists('views') ? ['views.view.club_competitions'] : [],
+  ];
+  $config_manager = \Drupal::service('config.manager');
+  foreach ($configs as $dir => $names) {
+    $source = new FileStorage($path . $dir);
+    foreach ($names as $name) {
+      if (\Drupal::configFactory()->get($name)->isNew()) {
+        $storage = \Drupal::entityTypeManager()->getStorage($config_manager->getEntityTypeIdByName($name));
+        $storage->createFromStorageRecord($source->read($name))->save();
+      }
+    }
+  }
+  return (string) t('Turnaje mají titulní obrázek a archiv na /turnaje.');
 }

@@ -1,8 +1,7 @@
 {#
 /**
  * @file
- * Přehled turnaje na začátku detailu: stav, týmy, termín, pravidla,
- * odkazy na tabulky a play-off, kontakt, konečné umístění.
+ * Přehled turnaje (výchozí vzhled, vkládá club-competition.html.twig).
  */
 #}
 <aside class="cmp-box" aria-label="Přehled turnaje">
@@ -12,29 +11,10 @@
 
   <dl class="cmp-box__facts">
     <div><dt>Týmů</dt><dd>{{ teams }}</dd></div>
-    {% if start %}<div><dt>Začátek</dt><dd>{{ start }}</dd></div>{% endif %}
-    {% if end %}<div><dt>Konec</dt><dd>{{ end }}</dd></div>{% endif %}
+    {% if start %}<div><dt>Začátek</dt><dd>{{ start.full }}</dd></div>{% endif %}
+    {% if end %}<div><dt>Konec</dt><dd>{{ end.full }}</dd></div>{% endif %}
     {% if rules %}<div><dt>Pravidla</dt><dd><a href="{{ rules }}">Zobrazit pravidla</a></dd></div>{% endif %}
   </dl>
-
-  {% if links %}
-    <nav class="cmp-box__links" aria-label="Části turnaje">
-      <ul>
-        {% for link in links %}
-          <li>
-            <a href="{{ link.url }}">{{ link.label }}</a>
-            {% if link.children %}
-              <ul>
-                {% for child in link.children %}
-                  <li><a href="{{ child.url }}">{{ child.label }}</a></li>
-                {% endfor %}
-              </ul>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    </nav>
-  {% endif %}
 
   {% if placings %}
     <div class="cmp-box__placings">

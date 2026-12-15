@@ -1,0 +1,23 @@
+langcode: cs
+status: true
+dependencies:
+  enforced:
+    module:
+      - club_competition
+name: club_competition_card
+label: 'Turnaj – karta'
+effects:
+  6c1d7e2a-3b4f-4e8a-9c10-000000000002:
+    uuid: 6c1d7e2a-3b4f-4e8a-9c10-000000000002
+    id: image_scale_and_crop
+    weight: 1
+    data:
+      width: 800
+      height: 500
+      anchor: center-center
+  6c1d7e2a-3b4f-4e8a-9c10-000000000012:
+    uuid: 6c1d7e2a-3b4f-4e8a-9c10-000000000012
+    id: image_convert
+    weight: 2
+    data:
+      extension: webp

@@ -93,7 +93,7 @@ final class ManageController extends ControllerBase {
       $by_stage[$match->get('stage')->target_id][] = $match;
     }
     // Názvy zápasů a popisky slotů („Vítěz SF 1“) jako na webu.
-    $builder->build($club_competition);
+    $builder->page($club_competition);
     foreach ($stages as $id => $stage) {
       $rows = [];
       foreach ($by_stage[$id] ?? [] as $match) {

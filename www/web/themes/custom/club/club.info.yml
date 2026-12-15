@@ -7,6 +7,9 @@ base theme: stable9
 logo: logo.png
 libraries:
   - club/global
+# Turnaje (club_competition) kreslí šablona tématu, výchozí CSS modulu netřeba.
+libraries-override:
+  club_competition/competition: false
 regions:
   ticker: 'Lišta akcí (nahoře)'
   header_left: 'Hlavička – menu vlevo'

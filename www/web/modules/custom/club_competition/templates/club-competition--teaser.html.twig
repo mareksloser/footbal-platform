@@ -1,0 +1,14 @@
+{#
+/**
+ * @file
+ * Karta turnaje v archivu /turnaje (view mode „teaser“) – výchozí vzhled.
+ *
+ * Data: page.box (viz club-competition.html.twig), page.url.
+ */
+#}
+{% set box = page.box %}
+<article class="cmp-teaser">
+  {% if box.image_card %}<img src="{{ box.image_card.url }}" alt="" loading="lazy">{% endif %}
+  <p><span class="cmp-state cmp-state--{{ box.state }}">{{ box.state_label }}</span> {{ box.start.full }}</p>
+  <h3><a href="{{ page.url }}">{{ competition.label() }}</a></h3>
+</article>

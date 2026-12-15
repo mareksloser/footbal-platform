@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 use Drupal\club_competition\Entity\Competition;
 use Drupal\club_competition\Entity\CompetitionMatch;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Url;
 
 /**
@@ -18,32 +20,48 @@ use Drupal\Core\Url;
  */
 function club_competition_theme(): array {
   return [
-    'club_competition_standings' => [
-      'variables' => ['stages' => []],
-    ],
-    'club_competition_box' => [
-      'variables' => [
-        'state' => NULL,
-        'state_label' => NULL,
-        'teams' => 0,
-        'start' => NULL,
-        'end' => NULL,
-        'rules' => NULL,
-        'contact' => NULL,
-        'links' => [],
-        'placings' => [],
-      ],
+    // Stránka turnaje (detail, fáze, skupina). Téma ji může přepsat šablonou
+    // club-competition.html.twig – data jsou v proměnné „page“.
+    'club_competition' => [
+      'render element' => 'elements',
     ],
   ];
 }
 
 /**
- * Implements hook_ENTITY_TYPE_view() – přehled, popis, tabulky a pavouk na detailu turnaje.
+ * Implements hook_theme_suggestions_HOOK() – club-competition--teaser.html.twig.
+ */
+function club_competition_theme_suggestions_club_competition(array $variables): array {
+  return ['club_competition__' . ($variables['elements']['#view_mode'] ?? 'full')];
+}
+
+/**
+ * Prepares variables for club-competition.html.twig.
+ *
+ * - competition: entita soutěže
+ * - page: data z Builder::page() (box, nav, stages, current, detail, url)
+ * - content: pole entity (popis) – jen na detailu
+ */
+function template_preprocess_club_competition(array &$variables): void {
+  $elements = $variables['elements'];
+  $variables['competition'] = $elements['#club_competition'];
+  $variables['page'] = $elements['#club_page'] ?? [];
+  $variables['content'] = [];
+  foreach (Element::children($elements) as $key) {
+    $variables['content'][$key] = $elements[$key];
+  }
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_view() – data stránky pro detail turnaje.
  */
 function club_competition_club_competition_view(array &$build, Competition $competition, EntityViewDisplayInterface $display, string $view_mode): void {
   $builder = \Drupal::service('club_competition.builder');
-  $build['box'] = $builder->box($competition) + ['#weight' => -10];
-  $build['competition'] = $builder->build($competition) + ['#weight' => 10];
+  $build['#club_page'] = $view_mode === 'teaser' ? $builder->teaser($competition) : $builder->page($competition);
+  $build['#attached']['library'][] = 'club_competition/competition';
+  CacheableMetadata::createFromRenderArray($build)
+    ->merge(CacheableMetadata::createFromRenderArray(['#cache' => $builder->cache($competition)]))
+    ->applyTo($build);
 }
 
 /**

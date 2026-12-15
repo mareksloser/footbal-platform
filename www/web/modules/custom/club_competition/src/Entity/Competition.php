@@ -19,6 +19,7 @@ use Drupal\Core\Entity\EntityViewBuilder;
 use Drupal\Core\Entity\Routing\AdminHtmlRouteProvider;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\views\EntityViewsData;
 
 /**
  * Soutěž / turnaj – obal pro fáze, účastníky a pravidla bodování.
@@ -29,6 +30,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
   label_collection: new TranslatableMarkup('Soutěže'),
   handlers: [
     'view_builder' => EntityViewBuilder::class,
+    'views_data' => EntityViewsData::class,
     'list_builder' => CompetitionListBuilder::class,
     'access' => CompetitionAccessControlHandler::class,
     'form' => [
@@ -46,7 +48,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
     'published' => 'status',
   ],
   links: [
-    'canonical' => '/soutez/{club_competition}',
+    'canonical' => '/turnaje/{club_competition}',
     'add-form' => '/admin/content/competition/add',
     'edit-form' => '/admin/content/competition/{club_competition}/edit',
     'delete-form' => '/admin/content/competition/{club_competition}/delete',
@@ -97,6 +99,14 @@ class Competition extends ContentEntityBase implements EntityPublishedInterface 
       ->setDescription(t('O co jde, jak bude turnaj probíhat, program dne …'))
       ->setDisplayOptions('form', ['type' => 'text_textarea', 'weight' => 2, 'settings' => ['rows' => 8]])
       ->setDisplayOptions('view', ['type' => 'text_default', 'label' => 'hidden', 'weight' => 0]);
+
+    $fields['image'] = BaseFieldDefinition::create('image')
+      ->setLabel(t('Titulní obrázek'))
+      ->setDescription(t('Zobrazí se v záhlaví turnaje a v archivu turnajů. Ideálně na šířku (16 : 10).'))
+      ->setSetting('file_directory', 'turnaje')
+      ->setSetting('file_extensions', 'png jpg jpeg webp')
+      ->setSetting('alt_field_required', FALSE)
+      ->setDisplayOptions('form', ['type' => 'image_image', 'weight' => 2]);
 
     $fields['date_start'] = BaseFieldDefinition::create('timestamp')
       ->setLabel(t('Začátek'))

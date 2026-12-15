@@ -1,0 +1,13 @@
+langcode: cs
+status: true
+dependencies:
+  enforced:
+    module:
+      - club_competition
+  module:
+    - club_competition
+id: club_competition.teaser
+label: 'Upoutávka'
+description: 'Karta turnaje v archivu /turnaje.'
+targetEntityType: club_competition
+cache: true
