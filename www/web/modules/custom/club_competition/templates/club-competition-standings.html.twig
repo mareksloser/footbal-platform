@@ -1,0 +1,84 @@
+{#
+/**
+ * @file
+ * Výpis soutěže: fáze se skupinami (tabulka + zápasy) nebo pavoukem.
+ *
+ * Proměnné:
+ * - stages: [{label, layout: groups|bracket, groups: [{name, rows, matches}], rounds: [{name, matches}]}]
+ */
+#}
+{% macro match_row(m) %}
+  <li class="cmp-match{{ m.bye ? ' is-bye' }}">
+    {% if m.start %}<span class="cmp-match__when">{{ m.start }}</span>{% endif %}
+    <span class="cmp-match__team{{ m.home_won ? ' is-winner' }}">{{ m.home }}</span>
+    <span class="cmp-match__score">{{ m.bye ? 'volný los' : (m.score ?: '–') }}</span>
+    <span class="cmp-match__team cmp-match__team--away{{ m.away_won ? ' is-winner' }}">{{ m.away }}</span>
+  </li>
+{% endmacro %}
+
+<div class="cmp">
+  {% for stage in stages %}
+    <section class="cmp-stage">
+      <h2 class="cmp-stage__title">{{ stage.label }}</h2>
+
+      {% if stage.layout == 'bracket' %}
+        <div class="cmp-bracket">
+          {% for round in stage.rounds %}
+            <div class="cmp-bracket__round">
+              <h3 class="cmp-bracket__name">{{ round.name }}</h3>
+              <ul class="cmp-bracket__matches">
+                {% for m in round.matches %}
+                  <li class="cmp-tie{{ m.bye ? ' is-bye' }}">
+                    <span class="cmp-tie__name">{{ m.name != round.name ? m.name }}</span>
+                    <span class="cmp-tie__team{{ m.home_won ? ' is-winner' }}">{{ m.home }}</span>
+                    <span class="cmp-tie__team{{ m.away_won ? ' is-winner' }}">{{ m.away }}</span>
+                    <span class="cmp-tie__score">{{ m.bye ? 'volný los' : (m.score ?: m.start) }}</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="cmp-groups">
+          {% for group in stage.groups %}
+            <div class="cmp-group">
+              {% if group.name %}<h3 class="cmp-group__name">{{ group.name }}</h3>{% endif %}
+              <table class="cmp-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="visually-hidden">Pořadí</span></th>
+                    <th scope="col">Tým</th>
+                    <th scope="col" title="Zápasy">Z</th>
+                    <th scope="col" title="Výhry">V</th>
+                    <th scope="col" title="Remízy">R</th>
+                    <th scope="col" title="Prohry">P</th>
+                    <th scope="col">Skóre</th>
+                    <th scope="col" title="Body">B</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in group.rows %}
+                    <tr class="{{ row.advances ? 'is-advancing' }}{{ row.ours ? ' is-ours' }}">
+                      <td>{{ row.rank }}.</td>
+                      <th scope="row">{{ row.label }}</th>
+                      <td>{{ row.played }}</td>
+                      <td>{{ row.won }}</td>
+                      <td>{{ row.drawn }}</td>
+                      <td>{{ row.lost }}</td>
+                      <td>{{ row.gf }}:{{ row.ga }}</td>
+                      <td><strong>{{ row.points }}</strong></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+              <ul class="cmp-matches">
+                {% for m in group.matches %}{{ _self.match_row(m) }}{% endfor %}
+              </ul>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>

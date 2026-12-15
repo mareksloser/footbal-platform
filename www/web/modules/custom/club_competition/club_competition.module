@@ -1,0 +1,75 @@
+<?php
+
+/**
+ * @file
+ * Soutěže a turnaje: hooky, šablona, pomocné funkce.
+ */
+
+declare(strict_types=1);
+
+use Drupal\club_competition\Entity\Competition;
+use Drupal\club_competition\Entity\CompetitionMatch;
+use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Url;
+
+/**
+ * Implements hook_theme().
+ */
+function club_competition_theme(): array {
+  return [
+    'club_competition_standings' => [
+      'variables' => ['stages' => []],
+    ],
+  ];
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_view() – tabulky a pavouk na stránce soutěže.
+ */
+function club_competition_club_competition_view(array &$build, Competition $competition, EntityViewDisplayInterface $display, string $view_mode): void {
+  $build['competition'] = \Drupal::service('club_competition.builder')->build($competition);
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_insert().
+ */
+function club_competition_club_competition_match_insert(CompetitionMatch $match): void {
+  club_competition_club_competition_match_update($match);
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_update() – výsledek posune týmy dál.
+ */
+function club_competition_club_competition_match_update(CompetitionMatch $match): void {
+  if ($competition = $match->get('competition')->entity) {
+    \Drupal::service('club_competition.resolver')->resolve($competition);
+  }
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_update() – změna bodování přepočítá postupy.
+ */
+function club_competition_club_competition_update(Competition $competition): void {
+  \Drupal::service('club_competition.resolver')->resolve($competition);
+}
+
+/**
+ * Allowed values pro pole „Formát“ fáze – z pluginů.
+ */
+function club_competition_format_options(): array {
+  return array_map(
+    fn(array $definition) => (string) $definition['label'],
+    \Drupal::service('plugin.manager.club_competition_format')->getDefinitions(),
+  );
+}
+
+/**
+ * Správa soutěže, ke které entita patří.
+ */
+function club_competition_manage_url(EntityInterface $entity): Url {
+  $id = $entity->getEntityTypeId() === 'club_competition' ? $entity->id() : $entity->get('competition')->target_id;
+  return $id
+    ? Url::fromRoute('club_competition.manage', ['club_competition' => $id])
+    : Url::fromRoute('entity.club_competition.collection');
+}

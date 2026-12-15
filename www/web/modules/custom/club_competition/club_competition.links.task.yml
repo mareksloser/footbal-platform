@@ -1,0 +1,20 @@
+entity.club_competition.collection:
+  title: 'Soutěže'
+  route_name: entity.club_competition.collection
+  base_route: system.admin_content
+  weight: 20
+
+entity.club_competition.canonical:
+  title: 'Zobrazit'
+  route_name: entity.club_competition.canonical
+  base_route: entity.club_competition.canonical
+club_competition.manage:
+  title: 'Správa'
+  route_name: club_competition.manage
+  base_route: entity.club_competition.canonical
+  weight: 5
+entity.club_competition.edit_form:
+  title: 'Upravit'
+  route_name: entity.club_competition.edit_form
+  base_route: entity.club_competition.canonical
+  weight: 10

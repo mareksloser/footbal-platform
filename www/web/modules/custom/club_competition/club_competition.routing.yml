@@ -1,0 +1,25 @@
+club_competition.manage:
+  path: '/admin/content/competition/{club_competition}/manage'
+  defaults:
+    _controller: '\Drupal\club_competition\Controller\ManageController::page'
+    _title: 'Správa soutěže'
+  requirements:
+    _permission: 'administer club competitions'
+  options:
+    _admin_route: TRUE
+    parameters:
+      club_competition:
+        type: entity:club_competition
+
+club_competition.stage_generate:
+  path: '/admin/content/competition/stage/{club_competition_stage}/generate'
+  defaults:
+    _form: '\Drupal\club_competition\Form\StageGenerateForm'
+    _title: 'Vygenerovat zápasy'
+  requirements:
+    _permission: 'administer club competitions'
+  options:
+    _admin_route: TRUE
+    parameters:
+      club_competition_stage:
+        type: entity:club_competition_stage

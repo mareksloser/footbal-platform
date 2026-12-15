@@ -1,0 +1,4 @@
+competition:
+  css:
+    component:
+      css/competition.css: {}

@@ -1,0 +1,9 @@
+name: 'Club Competition'
+type: module
+description: 'Turnaje a soutěže: skupiny každý s každým, play-off s volným losem a zápasem o 3. místo, automatické postupy mezi fázemi.'
+package: 'Footbal Platform'
+core_version_requirement: ^10.3 || ^11
+configure: entity.club_competition.collection
+dependencies:
+  - drupal:node
+  - drupal:options

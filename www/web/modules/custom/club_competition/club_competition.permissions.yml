@@ -1,0 +1,4 @@
+administer club competitions:
+  title: 'Spravovat soutěže a turnaje'
+  description: 'Vytvářet soutěže, fáze, účastníky a zapisovat výsledky.'
+  restrict access: true

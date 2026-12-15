@@ -1,0 +1,5 @@
+entity.club_competition.add_form:
+  title: 'Přidat soutěž'
+  route_name: entity.club_competition.add_form
+  appears_on:
+    - entity.club_competition.collection

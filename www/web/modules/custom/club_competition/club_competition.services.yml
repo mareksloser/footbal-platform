@@ -1,0 +1,16 @@
+services:
+  plugin.manager.club_competition_format:
+    class: Drupal\club_competition\FormatManager
+    parent: default_plugin_manager
+
+  club_competition.resolver:
+    class: Drupal\club_competition\Resolver
+    arguments: ['@entity_type.manager']
+
+  club_competition.generator:
+    class: Drupal\club_competition\Generator
+    arguments: ['@entity_type.manager', '@plugin.manager.club_competition_format', '@club_competition.resolver']
+
+  club_competition.builder:
+    class: Drupal\club_competition\Builder
+    arguments: ['@entity_type.manager', '@plugin.manager.club_competition_format', '@club_competition.resolver']
